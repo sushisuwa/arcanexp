@@ -18,6 +18,12 @@ local InputController = {
 
 function InputController:Start()
 	UserInputService.InputBegan:Connect(function(input: InputObject, gameProcessed: boolean)
+		-- Roblox's player list also binds Tab, which marks it gameProcessed, so the
+		-- bag key only checks that the player isn't typing.
+		if input.KeyCode == Controls.ToggleBag and not UserInputService:GetFocusedTextBox() then
+			InputController.ToggleBag:Fire()
+			return
+		end
 		if gameProcessed then
 			return -- typing in chat, clicking a GUI button, etc.
 		end
@@ -26,8 +32,6 @@ function InputController:Start()
 			InputController.CastSlot:Fire(slot)
 		elseif input.KeyCode == Controls.Interact then
 			InputController.Interact:Fire(true)
-		elseif input.KeyCode == Controls.ToggleBag then
-			InputController.ToggleBag:Fire()
 		end
 	end)
 	UserInputService.InputEnded:Connect(function(input: InputObject)

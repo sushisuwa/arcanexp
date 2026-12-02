@@ -1,7 +1,7 @@
 --!strict
 -- Combat HUD: health, ward, mana, the four spell slots with cooldowns, and the
 -- crosshair. Built in code (greybox); art pass comes in the polish milestone.
--- Resonance tier, raid timer and bag join this HUD in later milestones.
+-- Resonance tier and the bag live in BagController; the raid timer in UnravelingController.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")

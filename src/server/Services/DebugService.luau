@@ -7,6 +7,12 @@
 --   ServerScriptService.ArcaneServerDebug:Invoke("damage", character, amount)
 --   ServerScriptService.ArcaneServerDebug:Invoke("npcCast", npcModel, spellId, aimPoint)
 --     (fires a projectile spell from an NPC, e.g. a dummy fireballing the player)
+--   ServerScriptService.ArcaneServerDebug:Invoke("give", player, kind, rarityOrCount)
+--     (puts an item straight in the bag, e.g. "Relic", "Rare" or "AetherShards", 20)
+--   ServerScriptService.ArcaneServerDebug:Invoke("bag", player)    -> { Slots, Resonance, Tier }
+--   ServerScriptService.ArcaneServerDebug:Invoke("emptyBag", player)
+--   ServerScriptService.ArcaneServerDebug:Invoke("aura", model, tierId)
+--     (puts the Resonance aura on any model, e.g. a dummy behind a wall)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -17,6 +23,7 @@ local SpellsConfig = require(ReplicatedStorage.Shared.Config.Spells)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Projectiles = require(script.Parent.Parent.Combat.Projectiles)
 local CombatService = require(script.Parent.CombatService)
+local LootService = require(script.Parent.LootService)
 
 local DebugService = {
 	Priority = 100,
@@ -29,7 +36,27 @@ function DebugService:Start()
 	local bridge = Instance.new("BindableFunction")
 	bridge.Name = "ArcaneServerDebug"
 	bridge.OnInvoke = function(command: string, a: any, b: any, c: any): any
-		if command == "damage" and typeof(a) == "Instance" and a:IsA("Model") and type(b) == "number" then
+		local isPlayer = typeof(a) == "Instance" and a:IsA("Player")
+		if command == "give" and isPlayer and type(b) == "string" then
+			local item: any = { Uid = 0, Kind = b, Count = if type(c) == "number" then c else 1 }
+			if b == "Relic" then
+				item.Rarity = if type(c) == "string" then c else "Common"
+				item.Count = 1
+			elseif b == "SpellPage" then
+				item.SpellId = if type(c) == "string" then c else "Fireball"
+				item.Charges = 3
+				item.Count = 1
+			end
+			return LootService:GiveItem(a, item)
+		elseif command == "bag" and isPlayer then
+			local tier = LootService:GetTier(a)
+			return { Slots = LootService:GetBag(a), Resonance = LootService:GetResonance(a), Tier = tier.Id }
+		elseif command == "emptyBag" and isPlayer then
+			return #LootService:TakeAll(a)
+		elseif command == "aura" and typeof(a) == "Instance" and a:IsA("Model") and type(b) == "string" then
+			LootService:DebugSetAura(a, b)
+			return true
+		elseif command == "damage" and typeof(a) == "Instance" and a:IsA("Model") and type(b) == "number" then
 			return CombatService:ApplyDamage(a, b, { Kind = "Script" })
 		elseif command == "npcCast" and typeof(a) == "Instance" and a:IsA("Model") and type(b) == "string" and typeof(c) == "Vector3" then
 			local spell = SpellsConfig.get(b)

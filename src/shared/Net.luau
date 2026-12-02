@@ -15,6 +15,10 @@ local REMOTE_EVENTS: { string } = {
 	"ProjectileSpawned", -- S->all (Types.ProjectileSpawnedPayload)
 	"ProjectileEnded", -- S->all (Types.ProjectileEndedPayload)
 	"SpellEffect", -- S->all (Types.SpellEffectPayload): blink, ward, explosions
+
+	-- Loot and Resonance (LootService / BagController)
+	"BagChanged", -- S->owner (LootTypes.BagChangedPayload)
+	"BagAction", -- C->S (action: "Use" | "Drop" | "Sync", slot: number?)
 }
 
 local FOLDER_NAME = "Remotes"
