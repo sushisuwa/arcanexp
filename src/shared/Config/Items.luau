@@ -1,0 +1,129 @@
+--!strict
+-- Loot items, the raid bag, what spawns in each room type, and pickup rules
+-- (design doc: Loot and Resonance). Relic rarity and Resonance live in Config/Relics.
+-- Values from the design doc are marked DOC; everything else is a GUESS to tune.
+
+local LootTypes = require(script.Parent.Parent.LootTypes)
+
+type ItemDef = LootTypes.ItemDef
+type ItemKind = LootTypes.ItemKind
+type Weighted<T> = LootTypes.Weighted<T>
+type Range = LootTypes.Range
+
+local Items = {}
+
+Items.BagSlots = 8 -- DOC: an 8-slot bag
+
+-- DOC: every item takes 1 slot. MaxStack 1 = doesn't stack.
+Items.Definitions = {
+	Relic = {
+		Kind = "Relic",
+		DisplayName = "Relic",
+		MaxStack = 1, -- DOC
+		Usable = false,
+		Color = Color3.fromRGB(214, 170, 72),
+		Description = "Unidentified until extracted. Adds Resonance while carried.",
+	},
+	SpellPage = {
+		Kind = "SpellPage",
+		DisplayName = "Spell Page",
+		MaxStack = 1, -- DOC
+		Usable = false, -- DOC says castable from the bag; that arrives with page theft (milestone 7)
+		Color = Color3.fromRGB(236, 224, 190),
+		Description = "A spell with 3 charges. Study it in the Tower to learn it.",
+	},
+	AetherShards = {
+		Kind = "AetherShards",
+		DisplayName = "Aether Shards",
+		MaxStack = 50, -- DOC
+		Usable = false,
+		Color = Color3.fromRGB(110, 230, 255),
+		Description = "Currency.",
+	},
+	ManaPotion = {
+		Kind = "ManaPotion",
+		DisplayName = "Mana Potion",
+		MaxStack = 3, -- DOC
+		Usable = true,
+		Color = Color3.fromRGB(70, 110, 255),
+		Description = "Restores 50 mana.",
+	},
+	HealingDraught = {
+		Kind = "HealingDraught",
+		DisplayName = "Healing Draught",
+		MaxStack = 3, -- DOC
+		Usable = true,
+		Color = Color3.fromRGB(220, 60, 70),
+		Description = "Restores 40 HP over 4 s.",
+	},
+	RiftScroll = {
+		Kind = "RiftScroll",
+		DisplayName = "Rift Scroll",
+		MaxStack = 1, -- DOC
+		Usable = false, -- opens a personal portal once extraction exists (milestone 6)
+		Color = Color3.fromRGB(190, 90, 255),
+		Description = "Rare. Opens a personal extraction portal anywhere.",
+	},
+} :: { [ItemKind]: ItemDef }
+
+-- Display order in tooltips and docs.
+Items.Kinds = { "Relic", "SpellPage", "AetherShards", "ManaPotion", "HealingDraught", "RiftScroll" } :: { ItemKind }
+
+-- What each LootSpot holds, by room type (design doc: Room types).
+-- Room types with no entry (Spawn, Waystone) never get loot spots anyway.
+Items.RoomLoot = {
+	Corridor = { -- DOC: "rare loot" (the generator gives corridors a loot spot only 15% of the time)
+		{ value = "AetherShards", weight = 45 }, -- GUESS weights
+		{ value = "ManaPotion", weight = 20 },
+		{ value = "HealingDraught", weight = 20 },
+		{ value = "Relic", weight = 15 },
+	},
+	Chamber = { -- DOC: standard fight-and-loot room
+		{ value = "Relic", weight = 40 }, -- GUESS weights
+		{ value = "AetherShards", weight = 28 },
+		{ value = "ManaPotion", weight = 12 },
+		{ value = "HealingDraught", weight = 12 },
+		{ value = "SpellPage", weight = 6 },
+		{ value = "RiftScroll", weight = 2 }, -- DOC: rare
+	},
+	Library = { -- DOC: Spell Pages
+		{ value = "SpellPage", weight = 100 },
+	},
+	Vault = { -- DOC: 2-3 relics
+		{ value = "Relic", weight = 100 },
+	},
+	Sanctum = { -- DOC: best loot
+		{ value = "Relic", weight = 72 }, -- GUESS weights
+		{ value = "AetherShards", weight = 10 },
+		{ value = "SpellPage", weight = 10 },
+		{ value = "RiftScroll", weight = 8 },
+	},
+} :: { [string]: { Weighted<ItemKind> } }
+
+-- Aether Shards per pile, by ring (GUESS). Weighted toward the Sanctum like everything else.
+Items.ShardAmounts = {
+	Outer = { min = 2, max = 6 },
+	Middle = { min = 4, max = 10 },
+	Sanctum = { min = 8, max = 16 },
+} :: { [string]: Range }
+
+Items.SpellPageCharges = 3 -- DOC
+
+-- Pickup and bag rules.
+Items.Pickup = {
+	PromptDistance = 8, -- GUESS: studs; the F prompt shows and works inside this range
+	HoldDuration = 0, -- GUESS: instant grab (channels and revives are the hold-F actions)
+	DistanceSlack = 4, -- GUESS: extra studs the server forgives for latency
+	MinInterval = 0.15, -- GUESS: seconds between pickups/bag actions per player (rate limit)
+	DropForward = 3, -- GUESS: studs in front of you a dropped item lands
+}
+
+-- DOC: dying loses everything in the bag. Dropping it as a loot bag on the body
+-- is milestone 7; until then the bag is simply emptied on death.
+Items.ClearBagOnDeath = true
+
+function Items.get(kind: string): ItemDef?
+	return (Items.Definitions :: any)[kind]
+end
+
+return Items

@@ -7,6 +7,10 @@
 --   PlayerScripts.ArcaneDebug:Invoke("aimAt", Vector3)  -- put the crosshair on a point
 --   PlayerScripts.ArcaneDebug:Invoke("cast", slot)      -- same as pressing 1-4
 --   PlayerScripts.ArcaneDebug:Invoke("aimPoint")        -- what the crosshair is on
+--   PlayerScripts.ArcaneDebug:Invoke("toggleBag")       -- same as pressing Tab
+--   PlayerScripts.ArcaneDebug:Invoke("bagAction", "Use"|"Drop", slot)
+--   PlayerScripts.ArcaneDebug:Invoke("bag")             -- { Resonance, Tier, Open, Slots } as this client sees it
+--   PlayerScripts.ArcaneDebug:Invoke("aura", model)     -- { Enabled, DepthMode } of that model's Highlight here
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -15,6 +19,8 @@ local RunService = game:GetService("RunService")
 local Controls = require(ReplicatedStorage.Shared.Config.Controls)
 local CameraController = require(script.Parent.CameraController)
 local SpellController = require(script.Parent.SpellController)
+local BagController = require(script.Parent.BagController)
+local AuraController = require(script.Parent.AuraController)
 
 local DebugController = {
 	Priority = 100,
@@ -51,8 +57,20 @@ function DebugController:Start()
 	end
 	local bridge = Instance.new("BindableFunction")
 	bridge.Name = "ArcaneDebug"
-	bridge.OnInvoke = function(command: string, arg: any): any
-		if command == "aimAt" and typeof(arg) == "Vector3" then
+	bridge.OnInvoke = function(command: string, arg: any, arg2: any): any
+		if command == "toggleBag" then
+			BagController:SetOpen(not BagController:IsOpen())
+			return BagController:IsOpen()
+		elseif command == "bagAction" and type(arg) == "string" then
+			BagController:Request(arg :: any, if type(arg2) == "number" then arg2 else nil)
+			return true
+		elseif command == "bag" then
+			local resonance, tier = BagController:GetResonance()
+			return { Resonance = resonance, Tier = tier, Open = BagController:IsOpen(), Slots = BagController:GetSlots() }
+		elseif command == "aura" and typeof(arg) == "Instance" and arg:IsA("Model") then
+			local enabled, depth = AuraController:GetState(arg)
+			return { Enabled = enabled, DepthMode = depth }
+		elseif command == "aimAt" and typeof(arg) == "Vector3" then
 			aimAt(arg)
 			return true
 		elseif command == "cast" and type(arg) == "number" then

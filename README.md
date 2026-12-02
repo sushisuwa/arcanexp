@@ -35,5 +35,10 @@ In Studio only, two BindableFunctions drive the real thing:
 - `ServerScriptService.ArcaneServerDebug:Invoke("damage", character, amount)` and
   `:Invoke("npcCast", npcModel, "Fireball", aimPoint)` (an NPC fires a projectile spell).
 - `Players.LocalPlayer.PlayerScripts.ArcaneDebug:Invoke("aimAt", Vector3)`, `:Invoke("cast", slot)`, `:Invoke("aimPoint")`.
+- Loot: `ArcaneServerDebug:Invoke("give", player, "Relic", "Rare")`, `("bag", player)`, `("emptyBag", player)`,
+  `("aura", model, "Blazing")`; client `ArcaneDebug:Invoke("toggleBag")`, `("bagAction", "Drop", slot)`, `("bag")`.
+
+Tests: `require(game.ServerStorage.Tests.ruin.RunRuinTests)()` and `require(game.ServerStorage.Tests.loot.RunLootTests)()`.
+More detail: `docs/ruin.md`, `docs/loot.md`.
 
 Both are created only when `RunService:IsStudio()` is true.
