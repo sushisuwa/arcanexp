@@ -59,7 +59,7 @@ function Unraveling.new(
 	onEvent: (Event) -> ()
 ): Unraveling
 	assert(timeScale > 0, "timeScale must be positive")
-	local self = {
+	local self: UnravelingData = {
 		layout = layout,
 		built = built,
 		schedule = schedule,

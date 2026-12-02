@@ -48,7 +48,7 @@ export type WeightedEntry<T> = { value: T, weight: number }
 
 function SeededRandom.new(seed: number): SeededRandom
 	assert(type(seed) == "number" and seed == seed, "SeededRandom.new expects a number seed")
-	local self = {
+	local self: SeededRandomData = {
 		Seed = seed,
 		_state = toUInt32(seed),
 	}
