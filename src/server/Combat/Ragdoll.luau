@@ -189,6 +189,10 @@ function Ragdoll.apply(character: Model, duration: number, velocity: Vector3?, p
 	if not humanoid then
 		return
 	end
+	-- Floating enemies (the Arcane Wisp) take the blast's damage but can't be knocked down.
+	if character:GetAttribute("RagdollImmune") == true then
+		return
+	end
 	local rig = rigs[character] or buildRig(character)
 
 	local token = (tokens[character] or 0) + 1

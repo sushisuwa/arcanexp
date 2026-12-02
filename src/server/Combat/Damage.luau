@@ -42,8 +42,12 @@ end
 
 -- Friendly fire is off within a squad (design doc). MatchService will set a
 -- "SquadId" attribute on players when squads exist (milestone 6/7); until then
--- everyone is an enemy. NPCs never share a squad with players.
+-- everyone is an enemy. NPCs never share a squad with players, and the ruin's
+-- enemies (models with the "Enemy" attribute) never hurt each other.
 function Damage.isFriendly(a: Model, b: Model): boolean
+	if a:GetAttribute("Enemy") == true and b:GetAttribute("Enemy") == true then
+		return true
+	end
 	local playerA = Players:GetPlayerFromCharacter(a)
 	local playerB = Players:GetPlayerFromCharacter(b)
 	if not (playerA and playerB) then

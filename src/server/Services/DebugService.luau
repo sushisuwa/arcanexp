@@ -13,6 +13,10 @@
 --   ServerScriptService.ArcaneServerDebug:Invoke("emptyBag", player)
 --   ServerScriptService.ArcaneServerDebug:Invoke("aura", model, tierId)
 --     (puts the Resonance aura on any model, e.g. a dummy behind a wall)
+--   ServerScriptService.ArcaneServerDebug:Invoke("spawnEnemy", kind, floorPoint, facing?)
+--     (kind = "AnimatedArmor" | "ArcaneWisp" | "Mimic"; returns the model)
+--   ServerScriptService.ArcaneServerDebug:Invoke("enemies")       -> { EnemyInfo } (state, target, health...)
+--   ServerScriptService.ArcaneServerDebug:Invoke("clearEnemies")
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -24,6 +28,7 @@ local Types = require(ReplicatedStorage.Shared.Types)
 local Projectiles = require(script.Parent.Parent.Combat.Projectiles)
 local CombatService = require(script.Parent.CombatService)
 local LootService = require(script.Parent.LootService)
+local EnemyService = require(script.Parent.EnemyService)
 
 local DebugService = {
 	Priority = 100,
@@ -55,6 +60,13 @@ function DebugService:Start()
 			return #LootService:TakeAll(a)
 		elseif command == "aura" and typeof(a) == "Instance" and a:IsA("Model") and type(b) == "string" then
 			LootService:DebugSetAura(a, b)
+			return true
+		elseif command == "spawnEnemy" and type(a) == "string" and typeof(b) == "Vector3" then
+			return EnemyService:SpawnEnemy(a :: any, b, { Facing = if typeof(c) == "Vector3" then c else nil })
+		elseif command == "enemies" then
+			return EnemyService:GetEnemies()
+		elseif command == "clearEnemies" then
+			EnemyService:ClearEnemies()
 			return true
 		elseif command == "damage" and typeof(a) == "Instance" and a:IsA("Model") and type(b) == "number" then
 			return CombatService:ApplyDamage(a, b, { Kind = "Script" })
