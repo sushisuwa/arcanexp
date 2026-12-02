@@ -1,0 +1,12 @@
+[package]
+name = "sushisuwa/arcane-extraction"
+version = "0.1.0"
+registry = "https://github.com/UpliftGames/wally-index"
+realm = "shared"
+
+[dependencies]
+# Added in later milestones (ProfileStore for persistence, a test runner).
+
+[server-dependencies]
+
+[dev-dependencies]

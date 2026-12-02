@@ -1,0 +1,4 @@
+--!strict
+-- Intentionally empty. A script named "Health" in StarterCharacterScripts replaces
+-- Roblox's default health regeneration script. The design doc says: no passive
+-- regen during a raid. Healing only comes from Healing Draughts (CombatService:HealOverTime).
