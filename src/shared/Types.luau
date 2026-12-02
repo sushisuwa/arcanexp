@@ -107,4 +107,5 @@ export type DamageSource = {
 	Kind: "Spell" | "Enemy" | "Environment" | "Script",
 }
 
-return nil
+-- A ModuleScript must return exactly one non-nil value.
+return {}
