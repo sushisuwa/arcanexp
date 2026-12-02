@@ -108,7 +108,9 @@ function UnravelingController.Init(_self: any)
 
 	local edge = Instance.new("Frame")
 	edge.Name = "Vignette"
-	edge.Size = UDim2.fromScale(1, 1)
+	-- The stroke is drawn outside the frame, so inset the frame by its thickness.
+	edge.Position = UDim2.fromOffset(28, 28)
+	edge.Size = UDim2.new(1, -56, 1, -56)
 	edge.BackgroundTransparency = 1
 	edge.BorderSizePixel = 0
 	local stroke = Instance.new("UIStroke")
