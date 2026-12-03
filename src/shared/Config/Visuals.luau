@@ -37,6 +37,10 @@ Visuals.Spells = {
 		ScorchSeconds = 6,
 	},
 	BlinkGhostSeconds = 0.5,
+	-- Jalen 2026-12-03: the wizard vanishes for a split second during Blink, then
+	-- reappears at the destination with the arrival burst.
+	BlinkVanishSeconds = 0.2,
+	BlinkVanishMax = 0.8, -- the caster reappears by then even if the server never answers
 	FireCore = Color3.fromRGB(255, 230, 150),
 	FireOuter = Color3.fromRGB(255, 120, 30),
 	FireDeep = Color3.fromRGB(150, 30, 10),
@@ -232,7 +236,8 @@ Visuals.Animations = {
 			{ Pose = "Coil", Delay = 0, In = 0.22, Hold = 0.1, Out = 0.2 },
 			{ Pose = "Sling", Delay = 0.3, In = 0.16, Hold = 0.15, Out = 0.4 },
 		},
-		Blink = { { Pose = "Dash", Delay = 0, In = 0.05, Hold = 0.12, Out = 0.3 } },
+		-- Held past BlinkVanishSeconds so the wizard reappears mid-lunge.
+		Blink = { { Pose = "Dash", Delay = 0, In = 0.05, Hold = 0.3, Out = 0.3 } },
 		Ward = { { Pose = "Guard", Delay = 0, In = 0.12, Hold = 0.45, Out = 0.35 } },
 	} :: { [string]: { PoseStep } },
 	Flinch = { Pose = "Flinch", Delay = 0, In = 0.05, Hold = 0.05, Out = 0.25 } :: PoseStep,
