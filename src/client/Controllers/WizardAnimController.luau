@@ -6,8 +6,9 @@
 
 	- Hold: always on. The right arm is bent to carry the staff. It blends with
 	  the walk/idle cycle (added on top), so the arm still swings a little.
-	- Casts: each spell plays one or more poses (Arcane Bolt thrusts the staff,
-	  Fireball winds up and hurls, Blink lunges, Ward raises a guard). A cast pose
+	- Casts: each spell plays one or more poses (Arcane Bolt thrusts the staff
+	  straight at what it's aiming at, Fireball is a backhand sling from the left
+	  shoulder, Blink lunges, Ward raises a guard). A cast pose
 	  takes over the joints it names while it plays, so a thrust reads cleanly even
 	  mid-run, then eases back. Triggered by Vfx.Cast, which fires for every
 	  wizard's casts on every client.
@@ -69,6 +70,7 @@ type Layer = {
 	Step: PoseStep,
 	Started: number,
 	Additive: boolean, -- flinch adds on top; casts take over their joints
+	AimDir: Vector3?, -- world direction the cast was aimed (Aim = true steps)
 }
 
 type Rig = {
@@ -104,6 +106,76 @@ local function poseRotations(rig: Rig, pose: Pose): { [string]: CFrame }
 		end
 		cache[pose] = out
 	end
+	return out
+end
+
+local STAFF_TILT = Visuals.Gear.StaffTilt
+-- The staff's crystal end, in the hand's space (matches GearController's grip).
+local STAFF_AXIS = CFrame.Angles(math.rad(STAFF_TILT[1]), math.rad(STAFF_TILT[2]), math.rad(STAFF_TILT[3]))
+	:VectorToWorldSpace(Vector3.yAxis)
+
+-- C0, C1 and Part0 of a joint, whichever kind it is.
+local function jointFrames(motor: JointInstance): (CFrame, CFrame, BasePart?)
+	if motor:IsA("Motor6D") then
+		return motor.C0, motor.C1, motor.Part0
+	end
+	local constraint = motor :: AnimationConstraint
+	local a0, a1 = constraint.Attachment0, constraint.Attachment1
+	if a0 and a1 then
+		local parent = a0.Parent
+		return a0.CFrame, a1.CFrame, if parent and parent:IsA("BasePart") then parent else nil
+	end
+	return CFrame.identity, CFrame.identity, nil
+end
+
+-- The shortest rotation taking direction a to direction b.
+local function rotationBetween(a: Vector3, b: Vector3): CFrame
+	a, b = a.Unit, b.Unit
+	local axis = a:Cross(b)
+	local sine, cosine = axis.Magnitude, a:Dot(b)
+	if sine < 1e-5 then
+		if cosine > 0 then
+			return CFrame.identity
+		end
+		local other = if math.abs(a.X) < 0.9 then Vector3.xAxis else Vector3.yAxis
+		return CFrame.fromAxisAngle(a:Cross(other).Unit, math.pi)
+	end
+	return CFrame.fromAxisAngle(axis / sine, math.atan2(sine, cosine))
+end
+
+-- Joint rotations that point the staff along `dir` (world): elbow and wrist come
+-- from AimGrip, then the shoulder is solved so the staff, carried through that
+-- elbow and wrist, lines up with the aim. Uses the torso's current orientation,
+-- so it follows the body as it turns.
+local function aimRotations(rig: Rig, dir: Vector3): { [string]: CFrame }
+	local out: { [string]: CFrame } = {}
+	local shoulder = rig.Joints.RShoulder
+	if not shoulder then
+		return out
+	end
+	local sc0, sc1, torso = jointFrames(shoulder.Motor)
+	if not torso then
+		return out
+	end
+	-- Carry the staff direction from the hand up to the upper arm.
+	local staff = STAFF_AXIS
+	if not rig.IsR6 then
+		local grip = poseRotations(rig, A.AimGrip)
+		local elbowRot, wristRot = grip.RElbow or CFrame.identity, grip.RWrist or CFrame.identity
+		out.RElbow, out.RWrist = elbowRot, wristRot
+		local wrist, elbow = rig.Joints.RWrist, rig.Joints.RElbow
+		if wrist then
+			local c0, c1 = jointFrames(wrist.Motor)
+			staff = (c0 * wristRot * c1:Inverse()):VectorToWorldSpace(staff)
+		end
+		if elbow then
+			local c0, c1 = jointFrames(elbow.Motor)
+			staff = (c0 * elbowRot * c1:Inverse()):VectorToWorldSpace(staff)
+		end
+	end
+	local from = sc1:VectorToObjectSpace(staff)
+	local to = (torso.CFrame * sc0):VectorToObjectSpace(dir)
+	out.RShoulder = rotationBetween(from, to)
 	return out
 end
 
@@ -218,7 +290,7 @@ local function track(player: Player, character: Model)
 	rigsByUserId[player.UserId] = rig
 end
 
-local function onCast(userId: number, _color: Color3, spellId: string)
+local function onCast(userId: number, _color: Color3, spellId: string, aimDir: Vector3?)
 	local rig = rigsByUserId[userId]
 	local steps = A.Casts[spellId]
 	if not (rig and steps) then
@@ -233,7 +305,8 @@ local function onCast(userId: number, _color: Color3, spellId: string)
 	end
 	local now = os.clock()
 	for _, step in steps do
-		table.insert(kept, { Step = step, Started = now, Additive = false })
+		local aim = if step.Aim and aimDir and aimDir.Magnitude > 1e-3 then aimDir.Unit else nil
+		table.insert(kept, { Step = step, Started = now, Additive = false, AimDir = aim })
 	end
 	rig.Layers = kept
 end
@@ -255,7 +328,14 @@ local function stepRig(rig: Rig, now: number)
 			table.insert(kept, layer)
 			local pose = A.Poses[layer.Step.Pose]
 			if pose and w > 0 then
-				table.insert(active, { Rotations = poseRotations(rig, pose), Weight = w, Additive = layer.Additive })
+				local rotations = poseRotations(rig, pose)
+				if layer.AimDir then
+					rotations = table.clone(rotations)
+					for name, rotation in aimRotations(rig, layer.AimDir) do
+						rotations[name] = rotation
+					end
+				end
+				table.insert(active, { Rotations = rotations, Weight = w, Additive = layer.Additive })
 			end
 		end
 	end

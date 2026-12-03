@@ -54,10 +54,12 @@ Code-driven, no animation assets. Every Stepped, after Roblox's own walk/idle an
 the rig, joint rotations from `Visuals.Animations` are applied to each Motor6D's Transform:
 
 - Hold (always on): the right arm bent to carry the staff, added on top of the walk cycle.
-- Casts: Arcane Bolt thrusts the staff, Fireball winds up over the shoulder and hurls, Blink
-  lunges with the arms swept back, Ward raises the staff and free hand. A cast pose takes over the
+- Casts: Arcane Bolt thrusts the staff straight at what it's aiming at (the shoulder is solved
+  each frame from the cast's aim direction, with the elbow and wrist from `AimGrip`), Fireball is
+  a backhand (staff brought across to the left shoulder, then swept wide to the right, slinging
+  the fire), Blink lunges with the arms swept back, Ward raises the staff and free hand. A cast pose takes over the
   joints it names while it plays, then eases back. Triggered by `Vfx.Cast` (every wizard, every
-  client), which now also carries the spell id.
+  client), which now also carries the spell id and, for projectiles, the aim direction.
 - Flinch: a short recoil added on top whenever the character loses health.
 
 Ragdolled (`Ragdolled` attribute) and dead characters are left to physics. R6 rigs only get the

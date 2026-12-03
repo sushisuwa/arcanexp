@@ -42,8 +42,8 @@ local WHITE = Color3.new(1, 1, 1)
 local Vfx = {}
 
 -- Fired whenever a wizard casts, so their staff can flash and their body can
--- play a cast pose: (casterUserId, colour, spellId).
-Vfx.Cast = Signal.new() :: Signal.Signal<number, Color3, string>
+-- play a cast pose: (casterUserId, colour, spellId, aim direction for projectiles).
+Vfx.Cast = Signal.new() :: Signal.Signal<number, Color3, string, Vector3?>
 
 local folder = Instance.new("Folder")
 folder.Name = "ClientVfx"
@@ -464,7 +464,7 @@ function Vfx.predictProjectile(castId: number, spell: SpellDef, origin: Vector3,
 	placeBall(visual, origin)
 	predicted[castId] = visual
 	Vfx.castFlash(origin, spell)
-	Vfx.Cast:Fire(Players.LocalPlayer.UserId, spell.Vfx.Color, spell.Id)
+	Vfx.Cast:Fire(Players.LocalPlayer.UserId, spell.Vfx.Color, spell.Id, direction)
 end
 
 -- A little puff at the cast point (the staff tip area).
@@ -527,7 +527,8 @@ function Vfx.onProjectileSpawned(payload: Types.ProjectileSpawnedPayload, isMine
 		Vfx.castFlash(payload.Origin, spell)
 	end
 	if payload.CasterUserId ~= 0 then
-		Vfx.Cast:Fire(payload.CasterUserId, spell.Vfx.Color, spell.Id)
+		local aim = if payload.Velocity.Magnitude > 1e-3 then payload.Velocity.Unit else nil
+		Vfx.Cast:Fire(payload.CasterUserId, spell.Vfx.Color, spell.Id, aim)
 	end
 end
 

@@ -60,6 +60,9 @@ Visuals.Spells = {
 Visuals.Gear = {
 	Enabled = true,
 	StaffLength = 5.6,
+	-- How the staff sits in the hand, degrees {X, Y, Z}. WizardAnimController uses it
+	-- too, to point the staff at the target.
+	StaffTilt = { -25, 0, -20 },
 	StaffWood = Color3.fromRGB(86, 56, 36),
 	Brass = Color3.fromRGB(205, 160, 70),
 	GripWrap = Color3.fromRGB(110, 30, 40),
@@ -160,11 +163,14 @@ Visuals.RuinLighting = {
 -- rotations in degrees {pitch X, yaw Y, roll Z} layered on top of Roblox's own
 -- walk/idle animations, so no animation assets need uploading.
 -- Signs (R15): +X on a shoulder raises the arm forward, +X on Waist leans back,
--- +Y on Waist turns the right shoulder forward, +Z on RShoulder swings the arm out.
+-- +Y on Waist turns the right shoulder forward. Big multi-axis shoulder poses (Coil,
+-- Sling) were solved for hand and crystal positions in Studio, not hand-picked.
 -- R6 rigs only get the shoulder pitch.
 export type JointAngles = { number }
 export type Pose = { [string]: JointAngles }
-export type PoseStep = { Pose: string, Delay: number, In: number, Hold: number, Out: number }
+-- Aim = true points the staff along the cast's aim direction: the shoulder is solved
+-- each frame, with the elbow and wrist from Animations.AimGrip.
+export type PoseStep = { Pose: string, Delay: number, In: number, Hold: number, Out: number, Aim: boolean? }
 Visuals.Animations = {
 	Enabled = true,
 	-- Always on: the elbow bent a little to carry the staff. The wrist tips the staff
@@ -172,27 +178,28 @@ Visuals.Animations = {
 	-- crosshair (a bigger bend lifts it right onto it; checked in Studio).
 	Hold = { RElbow = { 16, 0, 0 }, RWrist = { -26, 0, 0 } } :: Pose,
 	Poses = {
-		Thrust = { -- Arcane Bolt: jab the staff at the target
+		Thrust = { -- Arcane Bolt: jab the staff at the target (the arm is aimed, see AimGrip)
 			RShoulder = { 80, 0, -10 },
 			RElbow = { 5, 0, 0 },
 			RWrist = { -45, 0, 0 },
 			Waist = { -4, 18, 0 },
 			Neck = { 0, -12, 0 },
 		},
-		Windup = { -- Fireball, part 1: staff back over the shoulder
-			RShoulder = { 150, 0, -15 },
-			RElbow = { 40, 0, 0 },
-			LShoulder = { 40, 0, -10 },
-			Waist = { 8, -14, 0 },
-			Neck = { -6, 10, 0 },
+		Coil = { -- Fireball, part 1: staff brought across to the left shoulder, body turned
+			RShoulder = { 160, 80, -80 },
+			RElbow = { 50, 0, 0 },
+			RWrist = { -90, 0, -20 },
+			LShoulder = { -20, 0, -10 },
+			Waist = { 2, 32, 0 },
+			Neck = { 0, -24, 0 },
 		},
-		Hurl = { -- Fireball, part 2: throw it forward with both hands
-			RShoulder = { 88, 0, -5 },
-			RWrist = { -50, 0, 0 },
-			LShoulder = { 65, 0, 15 },
-			LElbow = { 30, 0, 0 },
-			Waist = { -14, 20, 0 },
-			Neck = { 8, -16, 0 },
+		Sling = { -- Fireball, part 2: wide backhand sweep out to the right, slinging the fire
+			RShoulder = { 140, 120, -80 },
+			RElbow = { 0, 0, 0 },
+			RWrist = { -90, 0, -40 },
+			LShoulder = { 25, 0, -25 },
+			Waist = { -4, -28, 0 },
+			Neck = { 4, 18, 0 },
 		},
 		Dash = { -- Blink: lean into the jump, arms swept back
 			RShoulder = { -40, 0, 8 },
@@ -218,15 +225,18 @@ Visuals.Animations = {
 	} :: { [string]: Pose },
 	-- Which poses each spell plays, and when (seconds).
 	Casts = {
-		ArcaneBolt = { { Pose = "Thrust", Delay = 0, In = 0.06, Hold = 0.08, Out = 0.22 } },
-		Fireball = {
-			{ Pose = "Windup", Delay = 0, In = 0.1, Hold = 0.03, Out = 0.12 },
-			{ Pose = "Hurl", Delay = 0.1, In = 0.08, Hold = 0.15, Out = 0.35 },
+		ArcaneBolt = { { Pose = "Thrust", Aim = true, Delay = 0, In = 0.06, Hold = 0.14, Out = 0.25 } },
+		Fireball = { -- a backhand: coil to the left shoulder, then sweep across
+			{ Pose = "Coil", Delay = 0, In = 0.1, Hold = 0.03, Out = 0.15 },
+			{ Pose = "Sling", Delay = 0.11, In = 0.12, Hold = 0.12, Out = 0.35 },
 		},
 		Blink = { { Pose = "Dash", Delay = 0, In = 0.05, Hold = 0.12, Out = 0.3 } },
 		Ward = { { Pose = "Guard", Delay = 0, In = 0.12, Hold = 0.45, Out = 0.35 } },
 	} :: { [string]: { PoseStep } },
 	Flinch = { Pose = "Flinch", Delay = 0, In = 0.05, Hold = 0.05, Out = 0.25 } :: PoseStep,
+	-- Elbow and wrist while aiming (Aim = true steps). The wrist cocks the staff so it
+	-- runs out past the fist toward the target with the arm extended.
+	AimGrip = { RElbow = { 0, 0, 0 }, RWrist = { -135, 0, 0 } } :: Pose,
 }
 
 return Visuals

@@ -85,7 +85,7 @@ local function buildStaff(model: Model, hand: BasePart, isR15: boolean): (BasePa
 	-- Grip: the staff runs along the hand's Y axis, held low and tipped forward
 	-- and outward so its head stays clear of the crosshair in the
 	-- over-the-shoulder camera (playtested in Studio).
-	local tilt = CFrame.Angles(math.rad(-25), 0, math.rad(-20))
+	local tilt = CFrame.Angles(math.rad(G.StaffTilt[1]), math.rad(G.StaffTilt[2]), math.rad(G.StaffTilt[3]))
 	local grip = if isR15 then CFrame.new(0, -0.05, -0.05) * tilt else CFrame.new(0, -0.9, -0.1) * tilt
 	local function at(y: number): CFrame
 		return grip * CFrame.new(0, y, 0)
