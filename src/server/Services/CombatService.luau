@@ -51,6 +51,7 @@ local Ward = require(Combat.Ward)
 local WizardState = require(Combat.WizardState)
 local Modifiers = require(Combat.Modifiers)
 local Chill = require(Combat.Chill)
+local Lunge = require(Combat.Lunge)
 
 type SpellDef = Types.SpellDef
 type DamageSource = Types.DamageSource
@@ -242,6 +243,17 @@ local function resolveSpell(player: Player, character: Model, root: BasePart, sp
 			local from, to = Blink.cast(character, blinkDef, aimPoint)
 			local payload: Types.SpellEffectPayload =
 				{ SpellId = spell.Id, CasterUserId = player.UserId, From = from, To = to }
+			spellEffectRemote:FireAllClients(payload)
+		end
+	elseif spell.Kind == "Lunge" then
+		-- Frost Lance: the hits land now; the caster's client plays the lunge forward.
+		local lungeDef = spell.Lunge
+		if lungeDef then
+			local origin = safeCastOrigin(character, root)
+			local direction = SpellMath.aimDirection(origin, aimPoint, root.CFrame.LookVector)
+			local tip = Lunge.strike(lungeDef, source, origin, direction)
+			local payload: Types.SpellEffectPayload =
+				{ SpellId = spell.Id, CasterUserId = player.UserId, From = origin, To = tip }
 			spellEffectRemote:FireAllClients(payload)
 		end
 	elseif spell.Kind == "Ward" then

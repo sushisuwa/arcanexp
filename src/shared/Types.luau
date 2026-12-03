@@ -3,8 +3,8 @@
 
 -- How the server resolves a spell. New spells reuse a kind and add config, so
 -- most post-MVP spells (Frost Lance, Chain Lightning...) only need a new kind
--- when their behaviour is genuinely new. Frost Lance is a Projectile with a Chill.
-export type SpellKind = "Projectile" | "Blink" | "Ward"
+-- when their behaviour is genuinely new. Frost Lance is a Lunge (a melee thrust).
+export type SpellKind = "Projectile" | "Blink" | "Ward" | "Lunge"
 
 export type ExplosionDef = {
 	Radius: number, -- studs
@@ -25,12 +25,23 @@ export type ProjectileDef = {
 	DirectDamage: number, -- damage to a character the projectile touches
 	ExplodeOnExpire: boolean, -- explode at max range instead of fizzling
 	Explosion: ExplosionDef?,
-	Chill: ChillDef?, -- slows whoever it hits (Frost Lance)
 }
 
 export type ChillDef = {
 	SpeedMult: number, -- move speed multiplier while chilled (0.5 = half speed)
 	Duration: number, -- seconds; a new hit refreshes it
+}
+
+-- A melee thrust (Frost Lance): the caster lunges forward and a lance of ice
+-- reaches out along the aim. No projectile: everything on the line is hit at once.
+export type LungeDef = {
+	Reach: number, -- studs from the staff to the lance's tip
+	HitRadius: number, -- thickness of the line that hits, studs (spherecast radius)
+	Damage: number, -- to each character the lance passes through
+	MaxTargets: number, -- characters one thrust can pierce
+	DashDistance: number, -- studs the caster lunges forward (the caster's client moves them)
+	DashTime: number, -- seconds the lunge takes
+	Chill: ChillDef?, -- slows whoever it hits
 }
 
 export type BlinkDef = {
@@ -63,6 +74,7 @@ export type SpellDef = {
 	Projectile: ProjectileDef?,
 	Blink: BlinkDef?,
 	Ward: WardDef?,
+	Lunge: LungeDef?,
 	Vfx: SpellVfx,
 }
 

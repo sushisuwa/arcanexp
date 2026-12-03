@@ -135,72 +135,7 @@ local function makeArcane(spell: SpellDef): BasePart
 	return core
 end
 
--- Frost Lance: a spear of ice flying point first. The root faces along the flight
--- (placeBall), so the crystal runs along its Z axis with the tip toward -Z. A glassy
--- four-sided shaft with a glowing heart, a diamond tip, two smaller shards behind it,
--- a pale trail and frost mist.
-local function makeFrost(spell: SpellDef): BasePart
-	local F = SV.Frost
-	local length, width = F.ShardLength, F.ShardWidth
-	local core = Particles.part(Enum.PartType.Ball, Vector3.one * width * 0.6, CFrame.identity, F.Ice, nil, folder)
-	core.Name = spell.Id
-	core.Transparency = 0.3
-	local twist = CFrame.Angles(0, 0, math.rad(45)) -- diamond cross-section
-	local function crystal(size: Vector3, at: CFrame, color: Color3, material: Enum.Material, transparency: number)
-		local part = Particles.part(Enum.PartType.Block, size, at, color, material, folder)
-		part.Anchored = false
-		part.Massless = true
-		part.Transparency = transparency
-		if material == Enum.Material.Glass then
-			part.Reflectance = 0.15
-		end
-		weld(part, core)
-		part.Parent = core
-	end
-	-- Shaft, mostly behind the root so the tip leads.
-	local back = length * 0.3
-	crystal(Vector3.new(width, width, length), CFrame.new(0, 0, back) * twist, F.Ice, Enum.Material.Glass, 0.2)
-	crystal(Vector3.new(width * 0.45, width * 0.45, length * 0.85), CFrame.new(0, 0, back) * twist, F.Deep, Enum.Material.Neon, 0.25)
-	-- Tip: a cube turned onto its corner so a point leads.
-	local tipSize = width * 0.95
-	local tipAt = CFrame.new(0, 0, back - length / 2 - tipSize * 0.3) * CFrame.Angles(math.rad(45), math.rad(35.26), 0)
-	crystal(Vector3.one * tipSize, tipAt, F.Ice, Enum.Material.Glass, 0.15)
-	-- Two splinters flaring out behind.
-	for _, side in { -1, 1 } do
-		local at = CFrame.new(side * width * 0.75, -width * 0.1, back + length * 0.25)
-			* CFrame.Angles(0, math.rad(side * 12), 0)
-			* twist
-		crystal(Vector3.new(width * 0.55, width * 0.55, length * 0.45), at, F.Ice, Enum.Material.Glass, 0.25)
-	end
-	makeTrail(core, width * 1.4, F.Ice, F.Deep, F.TrailLifetime)
-	local center = Instance.new("Attachment")
-	center.Position = Vector3.new(0, 0, back)
-	center.Parent = core
-	Particles.emitter(center, { -- frost mist shed along the shaft
-		Texture = Tex.Glow,
-		Color = ColorSequence.new(WHITE, F.Ice),
-		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, width * 1.2), NumberSequenceKeypoint.new(1, width * 2.5) }),
-		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) }),
-		Lifetime = NumberRange.new(0.25, 0.45),
-		Speed = NumberRange.new(0.5, 1.5),
-		Rate = F.MistRate,
-		LightEmission = 0.6,
-	})
-	Particles.emitter(center, { -- glinting ice flakes
-		Texture = Tex.Spark,
-		Color = ColorSequence.new(WHITE, F.Ice),
-		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, width * 0.5), NumberSequenceKeypoint.new(1, 0) }),
-		Lifetime = NumberRange.new(0.3, 0.6),
-		Speed = NumberRange.new(1, 3),
-		Acceleration = Vector3.new(0, -6, 0),
-		Rate = 40,
-		LightEmission = 1,
-		RotSpeed = NumberRange.new(-120, 120),
-	})
-	return core
-end
-
--- Frost Lance hit: a pale burst plus little ice chips thrown off the surface.
+-- Where the Frost Lance's tip strikes: a pale burst plus little ice chips.
 local function frostImpact(position: Vector3, normal: Vector3?)
 	local F = SV.Frost
 	Vfx.impact(position, F.Ice, 1, normal)
@@ -334,8 +269,7 @@ end
 local fireLights: { [PointLight]: number } = {}
 
 local function makeBall(spell: SpellDef): BasePart
-	local style = styleOf(spell)
-	local core = if style == "Fire" then makeFire(spell) elseif style == "Frost" then makeFrost(spell) else makeArcane(spell)
+	local core = if styleOf(spell) == "Fire" then makeFire(spell) else makeArcane(spell)
 	local light = Instance.new("PointLight")
 	light.Color = if styleOf(spell) == "Fire" then SV.FireOuter else spell.Vfx.Color
 	light.Range = spell.Vfx.Size * SV.LightRangePerStud
@@ -506,8 +440,6 @@ local function impact(visual: Visual, position: Vector3, exploded: boolean)
 		Vfx.explosion(position, explosion.Radius)
 	elseif styleOf(spell) == "Fire" then
 		Vfx.impact(position, SV.FireOuter, spell.Vfx.Size, visual.HitNormal)
-	elseif styleOf(spell) == "Frost" then
-		frostImpact(position, visual.HitNormal)
 	else
 		Vfx.impact(position, spell.Vfx.Color, spell.Vfx.Size, visual.HitNormal)
 	end
@@ -1014,6 +946,203 @@ RunService.RenderStepped:Connect(function()
 		end
 	end
 end)
+
+---------------------------------------------------------------------------
+-- Frost Lance (a melee thrust, no projectile)
+---------------------------------------------------------------------------
+
+local function characterOfPart(part: Instance): Model?
+	local model = part:FindFirstAncestorWhichIsA("Model")
+	while model do
+		if model:FindFirstChildOfClass("Humanoid") then
+			return model
+		end
+		model = model:FindFirstAncestorWhichIsA("Model")
+	end
+	return nil
+end
+
+-- Where my own lance will stop, so it can be drawn before the server answers: the
+-- same line as the server's (Combat/Lunge), passing through characters, stopped by
+-- anything else. Returns the tip and whether a wall stopped it.
+function Vfx.lanceTip(caster: Model?, origin: Vector3, direction: Vector3, def: Types.LungeDef): (Vector3, boolean)
+	local unit = direction.Unit
+	local ignore: { Instance } = { folder }
+	if caster then
+		table.insert(ignore, caster)
+	end
+	local back = def.HitRadius + 1
+	local start = origin - unit * back
+	for _ = 1, 8 do
+		raycastParams.FilterDescendantsInstances = ignore
+		local result = workspace:Spherecast(start, def.HitRadius, unit * (def.Reach + back), raycastParams)
+		if not result then
+			break
+		end
+		local character = characterOfPart(result.Instance)
+		if not character then
+			return start + unit * math.clamp(result.Distance + def.HitRadius, back, def.Reach + back), true
+		end
+		table.insert(ignore, character)
+	end
+	return origin + unit * def.Reach, false
+end
+
+-- The lance: a long shaft of ice from the caster's staff crystal to `tip`. It shoots
+-- out, stays in the wizard's hands while they lunge (the back end follows the staff,
+-- the point stays where it struck), then shatters into falling chips.
+function Vfx.frostLance(spell: SpellDef, caster: Model?, from: Vector3, tip: Vector3, hitWall: boolean)
+	local F = SV.Frost
+	local total = tip - from
+	if total.Magnitude < 0.5 then
+		return
+	end
+	local unit = total.Unit
+	local crystal = if caster then caster:FindFirstChild("StaffCrystal", true) else nil
+	local function base(): Vector3
+		if crystal and crystal:IsA("BasePart") and crystal.Parent then
+			-- Start at the crystal, but never behind where the lance first left.
+			local p = crystal.Position
+			return if (tip - p):Dot(unit) > 0.5 then p else from
+		end
+		return from
+	end
+
+	local W = F.Width
+	local twist = CFrame.Angles(0, 0, math.rad(45)) -- diamond cross-section
+	local model = Instance.new("Model")
+	model.Name = "FrostLance"
+	local function piece(size: Vector3, color: Color3, material: Enum.Material, transparency: number): BasePart
+		local part = Particles.part(Enum.PartType.Block, size, CFrame.new(from), color, material, model)
+		part.Transparency = transparency
+		if material == Enum.Material.Glass then
+			part.Reflectance = 0.15
+		end
+		return part
+	end
+	local shaft = piece(Vector3.new(W, W, 1), F.Ice, Enum.Material.Glass, 0.2)
+	local heart = piece(Vector3.new(W * 0.45, W * 0.45, 1), F.Deep, Enum.Material.Neon, 0.2)
+	-- The point: two tapering diamonds, the thinner one reaching further.
+	local point1 = piece(Vector3.new(W * 0.8, W * 0.8, F.TipLength * 0.6), F.Ice, Enum.Material.Glass, 0.15)
+	local point2 = piece(Vector3.new(W * 0.45, W * 0.45, F.TipLength), WHITE, Enum.Material.Glass, 0.1)
+	-- Frost spikes jutting off the shaft, kept at fixed distances back from the tip.
+	type Spike = { Part: BasePart, Back: number, Turn: CFrame }
+	local spikes: { Spike } = {}
+	local length0 = total.Magnitude
+	local d = F.TipLength + F.SpikeEvery * 0.6
+	while d < length0 - 1 do
+		local size = 0.5 + math.random() * 0.7
+		local part = piece(Vector3.new(W * 0.45, W * 0.45, size), F.Ice, Enum.Material.Glass, 0.2)
+		local around = math.random() * math.pi * 2
+		local turn = CFrame.Angles(0, 0, around) * CFrame.new(0, W * 0.5, 0) * CFrame.Angles(math.rad(-35), 0, 0)
+			* CFrame.new(0, 0, size * 0.35) * twist
+		table.insert(spikes, { Part = part, Back = d + (math.random() - 0.5) * 0.8, Turn = turn })
+		d += F.SpikeEvery * (0.7 + math.random() * 0.6)
+	end
+	local light = Instance.new("PointLight")
+	light.Color = F.Ice
+	light.Range = 10
+	light.Brightness = 2.5
+	light.Shadows = false
+	light.Parent = point2
+	model.Parent = folder
+
+	local started = os.clock()
+	local grown = false
+	local connection: RBXScriptConnection
+	local function place(reach: number)
+		local b = base()
+		local line = tip - b
+		local full = line.Magnitude
+		if full < 0.2 then
+			return
+		end
+		local dir = line.Unit
+		local length = math.min(reach, full)
+		local tipNow = b + dir * length
+		local frame = CFrame.lookAt(b, tipNow)
+		local shaftLength = math.max(0.1, length - F.TipLength * 0.5)
+		shaft.Size = Vector3.new(W, W, shaftLength)
+		shaft.CFrame = frame * CFrame.new(0, 0, -shaftLength / 2) * twist
+		heart.Size = Vector3.new(W * 0.45, W * 0.45, shaftLength)
+		heart.CFrame = shaft.CFrame
+		local tipFrame = CFrame.lookAt(tipNow, tipNow + dir)
+		point1.CFrame = tipFrame * CFrame.new(0, 0, F.TipLength * 0.45) * twist
+		point2.CFrame = tipFrame * CFrame.new(0, 0, F.TipLength * 0.5) * twist
+		for _, spike in spikes do
+			local along = full - spike.Back -- distance from the base
+			local show = along > 0.3 and along < length - F.TipLength * 0.5
+			spike.Part.Transparency = if show then 0.2 else 1
+			spike.Part.CFrame = frame * CFrame.new(0, 0, -along) * spike.Turn
+		end
+	end
+	place(0.1)
+
+	local function shatter()
+		local b = base()
+		local line = tip - b
+		local length = line.Magnitude
+		local chips = math.floor(length * F.ShatterChipsPerStud)
+		for _ = 1, chips do
+			local at = b + line * math.random()
+			local size = Vector3.one * (0.12 + math.random() * 0.22)
+			local spin = CFrame.Angles(math.random() * 6, math.random() * 6, math.random() * 6)
+			local chip = Particles.part(Enum.PartType.Block, size, CFrame.new(at) * spin, F.Ice, Enum.Material.Glass, folder)
+			chip.Transparency = 0.15
+			local drift = Vector3.new(math.random() - 0.5, -1.5 - math.random() * 1.5, math.random() - 0.5)
+			Particles.fadeOut(chip, F.ShatterSeconds + math.random() * 0.2, {
+				CFrame = CFrame.new(at + drift) * spin * CFrame.Angles(2, 1, 0),
+				Transparency = 1,
+			})
+		end
+		for i = 0, 4 do
+			Particles.burst(b + line * (i / 4), 3, {
+				Texture = Tex.Glow,
+				Color = ColorSequence.new(WHITE, F.Ice),
+				Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(1, 2.2) }),
+				Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.6), NumberSequenceKeypoint.new(1, 1) }),
+				Lifetime = NumberRange.new(0.3, 0.5),
+				Speed = NumberRange.new(0.5, 2),
+				LightEmission = 0.5,
+			})
+		end
+		for _, part in model:GetChildren() do
+			if part:IsA("BasePart") then
+				Particles.fadeOut(part, F.ShatterSeconds * 0.5, { Transparency = 1 })
+			end
+		end
+		light:Destroy()
+		Debris:AddItem(model, F.ShatterSeconds)
+	end
+
+	connection = RunService.RenderStepped:Connect(function()
+		local t = os.clock() - started
+		if t >= F.GrowSeconds + F.HoldSeconds then
+			connection:Disconnect()
+			shatter()
+			return
+		end
+		local grow = math.clamp(t / F.GrowSeconds, 0, 1)
+		place(math.max(0.1, grow * (tip - base()).Magnitude))
+		if grow >= 1 and not grown then
+			grown = true
+			if hitWall then
+				frostImpact(tip, -unit)
+			else
+				Particles.burst(tip, 6, {
+					Texture = Tex.Spark,
+					Color = ColorSequence.new(WHITE, F.Ice),
+					Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 0) }),
+					Lifetime = NumberRange.new(0.2, 0.4),
+					Speed = NumberRange.new(3, 7),
+					Drag = 4,
+					LightEmission = 1,
+				})
+			end
+		end
+	end)
+	Vfx.castFlash(from, spell)
+end
 
 -- Kept for older callers: a straight streak between two points.
 function Vfx.streak(from: Vector3, to: Vector3, color: Color3)

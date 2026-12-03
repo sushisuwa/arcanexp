@@ -51,10 +51,12 @@ Quicksilver Core -10% cooldowns. **Trinkets** (GUESS): Mender's Charm +10 max he
 
 **Spells.** Every new wizard knows all four MVP spells (DOC). Jalen chose (2026-12-03) to add
 **Frost Lance** next, learnable only here: study a Frost Lance Spell Page (Libraries drop them) for 60
-Aether, or spend 8 Research Notes. It's an ice spear (GUESS: 20 mana, 2.5 s cooldown, 16 damage) that
-slows whoever it hits to half speed for 3 s. Another hit refreshes the slow; it never stacks. A Ward that
+Aether, or spend 8 Research Notes. It's a melee thrust, not a projectile (Jalen, 2026-12-03): the wizard
+lunges forward 10 studs with the staff stretched out along the aim, and a lance of ice reaches 40 studs
+from the staff. Everyone on that line is hit at once (up to 3; walls stop it). GUESS: 20 mana, 2.5 s
+cooldown, 16 damage. It slows whoever it hits to half speed for 3 s. Another hit refreshes the slow; it never stacks. A Ward that
 soaks the whole hit, spawn protection or a PvE raid's truce stops the slow too. Chilled wizards and enemies
-turn icy blue and shed frost. Code: `Config/Spells` (FrostLance), `Server/Combat/Chill.luau`,
+turn icy blue and shed frost. Code: `Config/Spells` (FrostLance), `Server/Combat/Lunge.luau`, `Server/Combat/Chill.luau`,
 `SpellMath.addChill`, `Client/Controllers/ChillVfxController.luau`; tests in `tests/spells`.
 
 ## Going in, coming back

@@ -6,6 +6,7 @@
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local Signal = require(ReplicatedStorage.Shared.Signal)
@@ -102,6 +103,48 @@ local function localReject(slot: number): CastRejectReason?
 	return nil
 end
 
+-- Frost Lance's lunge: push my own character forward along the aim (flattened, so
+-- it never launches me into the air) for DashTime. My client owns my character's
+-- physics, so this is also what everyone else sees. Walls stop it as usual.
+local function lungeDash(character: Model, root: BasePart, direction: Vector3, def: Types.LungeDef)
+	local flat = Vector3.new(direction.X, 0, direction.Z)
+	if flat.Magnitude < 1e-3 or def.DashDistance <= 0 or def.DashTime <= 0 then
+		return
+	end
+	flat = flat.Unit
+	local attachment = Instance.new("Attachment")
+	attachment.Name = "LungeAttachment"
+	attachment.Parent = root
+	local push = Instance.new("LinearVelocity")
+	push.Name = "LungePush"
+	push.Attachment0 = attachment
+	push.RelativeTo = Enum.ActuatorRelativeTo.World
+	push.VelocityConstraintMode = Enum.VelocityConstraintMode.Line -- only along the lunge; gravity still works
+	push.LineDirection = flat
+	push.LineVelocity = def.DashDistance / def.DashTime
+	push.MaxForce = root.AssemblyMass * 4000
+	push.Parent = root
+	local started = os.clock()
+	local connection: RBXScriptConnection
+	connection = RunService.Heartbeat:Connect(function()
+		local stop = os.clock() - started >= def.DashTime
+			or root.Parent == nil
+			or character:GetAttribute("Ragdolled") == true
+			or character:GetAttribute("Downed") == true
+		if not stop then
+			return
+		end
+		connection:Disconnect()
+		push:Destroy()
+		attachment:Destroy()
+		if root.Parent then
+			-- Plant the feet: drop the lunge speed so it doesn't slide on.
+			local v = root.AssemblyLinearVelocity
+			root.AssemblyLinearVelocity = Vector3.new(v.X * 0.2, v.Y, v.Z * 0.2)
+		end
+	end)
+end
+
 local function playLocalEffects(castId: number, spell: SpellDef, aimPoint: Vector3)
 	local character = player.Character
 	local root = if character then character:FindFirstChild("HumanoidRootPart") else nil
@@ -141,6 +184,14 @@ local function playLocalEffects(castId: number, spell: SpellDef, aimPoint: Vecto
 			end
 			launch(current :: BasePart, false)
 		end)
+	elseif spell.Kind == "Lunge" and spell.Lunge then
+		-- Frost Lance: the staff stretches out, the ice reaches its tip, and I lunge.
+		local origin = SpellMath.castOrigin(root.CFrame, SpellsConfig.Casting.CastOffset)
+		local direction = SpellMath.aimDirection(origin, aimPoint, root.CFrame.LookVector)
+		Vfx.Cast:Fire(player.UserId, spell.Vfx.Color, spell.Id, direction)
+		local tip, hitWall = Vfx.lanceTip(character, origin, direction, spell.Lunge)
+		Vfx.frostLance(spell, character, origin, tip, hitWall)
+		lungeDash(character :: Model, root, direction, spell.Lunge)
 	elseif spell.Kind == "Blink" then
 		Vfx.blinkDepart(root.Position, spell.Vfx.Color, character)
 		Vfx.blinkVanishLocal(character)
@@ -207,6 +258,13 @@ local function onSpellEffect(payload: Types.SpellEffectPayload)
 	elseif spell.Kind == "Ward" and payload.To then
 		Vfx.wardCast(payload.To, spell.Vfx.Color)
 		Vfx.Cast:Fire(payload.CasterUserId, spell.Vfx.Color, spell.Id)
+	elseif spell.Kind == "Lunge" and payload.From and payload.To and not isMine then
+		-- Someone else's Frost Lance (mine was drawn when I cast it).
+		local caster = Vfx.characterOf(payload.CasterUserId)
+		local line = payload.To - payload.From
+		local reach = if spell.Lunge then spell.Lunge.Reach else line.Magnitude
+		Vfx.Cast:Fire(payload.CasterUserId, spell.Vfx.Color, spell.Id, if line.Magnitude > 1e-3 then line.Unit else nil)
+		Vfx.frostLance(spell, caster, payload.From, payload.To, line.Magnitude < reach - 0.5)
 	elseif spell.Kind == "Projectile" and payload.To and not isMine then
 		-- Someone else started a wind-up (CastDelay); their ball arrives later.
 		local caster = Vfx.characterOf(payload.CasterUserId)

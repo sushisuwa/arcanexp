@@ -1,6 +1,6 @@
 --!strict
 -- Frost Lance's slow. A chilled wizard or enemy moves at a fraction of its speed for
--- a few seconds (Config/Spells FrostLance.Projectile.Chill). The rules (the stronger
+-- a few seconds (Config/Spells FrostLance.Lunge.Chill). The rules (the stronger
 -- slow wins, a new hit refreshes the time, no stacking) live in Shared/SpellMath.
 --
 -- Walking enemies read Chill.factor when they move (Enemy.moveTo). Wizards' WalkSpeed

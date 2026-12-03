@@ -100,22 +100,23 @@ Spells.Definitions = {
 	},
 
 	-- Jalen (2026-12-03): the first spell past the MVP four, learnable only at the
-	-- Tower's Research Desk (a Spell Page plus Aether, or Research Notes). The doc
-	-- names it as a post-MVP spell without numbers, so all of these are GUESS.
+	-- Tower's Research Desk (a Spell Page plus Aether, or Research Notes). Jalen
+	-- (2026-12-03, later): a melee spell, not a projectile. The wizard lunges forward
+	-- with the staff stretched out like a real lance, and the ice reaches a long way.
+	-- The doc gives no numbers, so all of these are GUESS.
 	FrostLance = {
 		Id = "FrostLance",
 		DisplayName = "Frost Lance",
-		Kind = "Projectile",
+		Kind = "Lunge",
 		ManaCost = 20, -- GUESS: between Bolt (8) and Fireball (30)
 		Cooldown = 2.5, -- GUESS
-		Projectile = {
-			Speed = 150, -- GUESS: nearly as fast as Bolt, so the slow is easy to land
-			MaxRange = 260, -- GUESS
-			HitRadius = 0.7, -- GUESS
-			Gravity = 0, -- GUESS
-			DirectDamage = 16, -- GUESS: a bit more than a Bolt, far less than a Fireball
-			ExplodeOnExpire = false,
-			Explosion = nil,
+		Lunge = {
+			Reach = 40, -- GUESS: "a large distance away", far past arm's length
+			HitRadius = 1.2, -- GUESS: a little forgiving, since it lands instantly
+			Damage = 16, -- GUESS: a bit more than a Bolt, far less than a Fireball
+			MaxTargets = 3, -- GUESS: pierces a short line of enemies
+			DashDistance = 10, -- GUESS: half a Blink
+			DashTime = 0.2, -- GUESS
 			Chill = {
 				SpeedMult = 0.5, -- GUESS: half speed
 				Duration = 3, -- GUESS: seconds; another hit refreshes it, it doesn't stack

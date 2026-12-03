@@ -8,7 +8,8 @@
 	  the walk/idle cycle (added on top), so the arm still swings a little.
 	- Casts: each spell plays one or more poses (Arcane Bolt thrusts the staff
 	  straight at what it's aiming at, Fireball is a backhand sling from the left
-	  shoulder, Blink lunges, Ward raises a guard). A cast pose
+	  shoulder, Frost Lance lunges with the staff stretched out like a lance, Blink
+	  leaps, Ward raises a guard). A cast pose
 	  takes over the joints it names while it plays, so a thrust reads cleanly even
 	  mid-run, then eases back. Triggered by Vfx.Cast, which fires for every
 	  wizard's casts on every client.
@@ -50,6 +51,10 @@ local R15_JOINTS: { [string]: { string } } = {
 	LElbow = { "LeftLowerArm", "LeftElbow" },
 	Waist = { "UpperTorso", "Waist" },
 	Neck = { "Head", "Neck" },
+	RHip = { "RightUpperLeg", "RightHip" },
+	RKnee = { "RightLowerLeg", "RightKnee" },
+	LHip = { "LeftUpperLeg", "LeftHip" },
+	LKnee = { "LeftLowerLeg", "LeftKnee" },
 }
 local R6_JOINTS: { [string]: { string } } = {
 	RShoulder = { "Torso", "Right Shoulder" },

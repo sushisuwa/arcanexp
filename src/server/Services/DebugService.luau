@@ -6,7 +6,8 @@
 -- exposes a BindableFunction it can invoke instead:
 --   ServerScriptService.ArcaneServerDebug:Invoke("damage", character, amount)
 --   ServerScriptService.ArcaneServerDebug:Invoke("npcCast", npcModel, spellId, aimPoint)
---     (fires a projectile spell from an NPC, e.g. a dummy fireballing the player)
+--     (casts a projectile or lunge spell from an NPC, e.g. a dummy fireballing the player;
+--      a lunge returns how many it hit)
 --   ServerScriptService.ArcaneServerDebug:Invoke("give", player, kind, rarityOrCount)
 --     (puts an item straight in the bag, e.g. "Relic", "Rare" or "AetherShards", 20)
 --   ServerScriptService.ArcaneServerDebug:Invoke("bag", player)    -> { Slots, Resonance, Tier }
@@ -53,6 +54,7 @@ local SpellMath = require(ReplicatedStorage.Shared.SpellMath)
 local SpellsConfig = require(ReplicatedStorage.Shared.Config.Spells)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Projectiles = require(script.Parent.Parent.Combat.Projectiles)
+local Lunge = require(script.Parent.Parent.Combat.Lunge)
 local CombatService = require(script.Parent.CombatService)
 local LootService = require(script.Parent.LootService)
 local EnemyService = require(script.Parent.EnemyService)
@@ -285,12 +287,16 @@ function DebugService:Start()
 		elseif command == "npcCast" and typeof(a) == "Instance" and a:IsA("Model") and type(b) == "string" and typeof(c) == "Vector3" then
 			local spell = SpellsConfig.get(b)
 			local root = a:FindFirstChild("HumanoidRootPart")
-			if not (spell and spell.Projectile and root and root:IsA("BasePart")) then
+			if not (spell and (spell.Projectile or spell.Lunge) and root and root:IsA("BasePart")) then
 				return false
 			end
 			local origin = SpellMath.castOrigin(root.CFrame, SpellsConfig.Casting.CastOffset)
 			local direction = SpellMath.aimDirection(origin, c, (c - root.Position))
 			local source: Types.DamageSource = { AttackerCharacter = a, SpellId = spell.Id, Kind = "Enemy" }
+			if spell.Lunge then
+				local _, hits = Lunge.strike(spell.Lunge, source, origin, direction)
+				return #hits
+			end
 			Projectiles.spawn(spell, source, origin, direction, 0)
 			return true
 		end
