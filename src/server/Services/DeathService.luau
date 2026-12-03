@@ -53,6 +53,9 @@ local DeathService = {
 -- LootService empties the bag on death and fires BagLost; the body picks them up.
 local pendingLost: { [Player]: { BagItem } } = {}
 local standInBags: { [Model]: { BagItem } } = {}
+-- Characters whose death was handled. Humanoid.Died can fire more than once for
+-- one death (ragdolling moves the Humanoid from Dead to Physics and back).
+local fallen: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
 
 local function facingOf(model: Model): Vector3
 	local root = Wizards.rootOf(model)
@@ -101,6 +104,10 @@ local function watchCharacter(character: Model, player: Player?)
 		return
 	end
 	humanoid.Died:Connect(function()
+		if fallen[character] then
+			return
+		end
+		fallen[character] = true
 		if not player then
 			-- Stand-ins go limp like players do (CombatService ragdolls players on death).
 			CombatService:KnockDown(character)
@@ -169,7 +176,10 @@ function DeathService:Init()
 	CombatService:SetDownHandler(Downed.tryDown)
 	CombatService:SetPageSource({ Get = SpellPages.get, Spend = SpellPages.spend })
 	LootService.BagLost:Connect(function(player: Player, items: { BagItem })
-		pendingLost[player] = items
+		-- A repeat Died event empties an already empty bag: keep the real list.
+		if #items > 0 or pendingLost[player] == nil then
+			pendingLost[player] = items
+		end
 	end)
 	-- DOC: spawn protection starts when you enter the ruin; casting ends it.
 	MatchService.RaidStarted:Connect(function(_round: number, _seed: number, raiders: { Player })

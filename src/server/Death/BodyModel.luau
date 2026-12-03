@@ -190,6 +190,9 @@ function BodyModel.satchel(floorPoint: Vector3, facing: Vector3, items: { BagIte
 	prompt.HoldDuration = 0
 	prompt.MaxActivationDistance = DeathConfig.Body.PromptDistance
 	prompt.RequiresLineOfSight = false
+	-- The body's "Tear a page" prompt also uses F and is usually closer; by default
+	-- only the nearest F prompt shows, which would hide the bag. Always show it.
+	prompt.Exclusivity = Enum.ProximityPromptExclusivity.AlwaysShow
 	prompt.Parent = anchor
 	return model, prompt
 end
