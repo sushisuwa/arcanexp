@@ -307,9 +307,9 @@ local function onNotice(payload: DeathTypes.DeathNoticePayload)
 	local name = payload.Name or "A wizard"
 	local spell = spellName(payload.SpellId)
 	if kind == "Downed" then
-		BagController:Toast("You're down! A squadmate can revive you.", COLORS.Downed)
+		BagController:Toast("You're down! Wait for a revive.", COLORS.Downed)
 	elseif kind == "MateDowned" then
-		BagController:Toast(`{name} is down! Hold F on them to revive.`, COLORS.Downed)
+		BagController:Toast(`{name} is down: hold F to revive`, COLORS.Downed)
 	elseif kind == "Revived" then
 		BagController:Toast(if payload.Name then `{name} revived you` else "You're back up", COLORS.Good)
 	elseif kind == "RevivedMate" then
@@ -317,7 +317,7 @@ local function onNotice(payload: DeathTypes.DeathNoticePayload)
 	elseif kind == "BledOut" then
 		BagController:Toast("You bled out", COLORS.Downed)
 	elseif kind == "TornPage" then
-		BagController:Toast(`Tore out {spell} ({payload.Charges or 0} charges). Press 5 to cast.`, COLORS.Page)
+		BagController:Toast(`Tore out {spell}: press 5 to cast`, COLORS.Page)
 	elseif kind == "PageDropped" then
 		BagController:Toast(`Bag full: the {spell} page fell at your feet`, COLORS.Page)
 	elseif kind == "PageReady" then
