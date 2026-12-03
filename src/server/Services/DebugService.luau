@@ -17,6 +17,13 @@
 --     (kind = "AnimatedArmor" | "ArcaneWisp" | "Mimic"; returns the model)
 --   ServerScriptService.ArcaneServerDebug:Invoke("enemies")       -> { EnemyInfo } (state, target, health...)
 --   ServerScriptService.ArcaneServerDebug:Invoke("clearEnemies")
+--   ServerScriptService.ArcaneServerDebug:Invoke("match")          -> MatchService:GetState()
+--   ServerScriptService.ArcaneServerDebug:Invoke("queue", player, true|false)
+--   ServerScriptService.ArcaneServerDebug:Invoke("startRaid", timeScale?)  (queues everyone, skips the countdown)
+--   ServerScriptService.ArcaneServerDebug:Invoke("endRaid")        (jump to results)
+--   ServerScriptService.ArcaneServerDebug:Invoke("extract", player, exitKind)  (force an extraction)
+--   ServerScriptService.ArcaneServerDebug:Invoke("stash", player)  -> { BagItem }
+--   ServerScriptService.ArcaneServerDebug:Invoke("raidTime")      -> raid-clock seconds
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -29,6 +36,9 @@ local Projectiles = require(script.Parent.Parent.Combat.Projectiles)
 local CombatService = require(script.Parent.CombatService)
 local LootService = require(script.Parent.LootService)
 local EnemyService = require(script.Parent.EnemyService)
+local MatchService = require(script.Parent.MatchService)
+local ExtractionService = require(script.Parent.ExtractionService)
+local RuinService = require(script.Parent.RuinService)
 
 local DebugService = {
 	Priority = 100,
@@ -68,6 +78,22 @@ function DebugService:Start()
 		elseif command == "clearEnemies" then
 			EnemyService:ClearEnemies()
 			return true
+		elseif command == "match" then
+			return MatchService:GetState()
+		elseif command == "queue" and isPlayer then
+			MatchService:SetQueued(a, b ~= false)
+			return true
+		elseif command == "startRaid" then
+			return MatchService:StartRaidNow(if type(a) == "number" then a else nil)
+		elseif command == "endRaid" then
+			return MatchService:EndRaidNow()
+		elseif command == "extract" and isPlayer and type(b) == "string" then
+			ExtractionService:ForceExtract(a, b :: any)
+			return true
+		elseif command == "stash" and isPlayer then
+			return ExtractionService:GetStash(a)
+		elseif command == "raidTime" then
+			return RuinService:GetRaidTime()
 		elseif command == "damage" and typeof(a) == "Instance" and a:IsA("Model") and type(b) == "number" then
 			return CombatService:ApplyDamage(a, b, { Kind = "Script" })
 		elseif command == "npcCast" and typeof(a) == "Instance" and a:IsA("Model") and type(b) == "string" and typeof(c) == "Vector3" then

@@ -19,6 +19,11 @@ local REMOTE_EVENTS: { string } = {
 	-- Loot and Resonance (LootService / BagController)
 	"BagChanged", -- S->owner (LootTypes.BagChangedPayload)
 	"BagAction", -- C->S (action: "Use" | "Drop" | "Sync", slot: number?)
+
+	-- Extraction and the round loop (ExtractionService, MatchService / ExtractionController, MatchController)
+	"ChannelEvent", -- S->owner (MatchTypes.ChannelEventPayload)
+	"RaidResult", -- S->owner (MatchTypes.RaidResultPayload): your run just ended
+	"RoundResults", -- S->all (MatchTypes.RoundResultsPayload): everyone's runs, at round end
 }
 
 local FOLDER_NAME = "Remotes"

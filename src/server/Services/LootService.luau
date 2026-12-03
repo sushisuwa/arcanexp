@@ -23,10 +23,13 @@
 		LootService:GetTier(player) -> TierDef          -- enemies use NoticeRange / NoticeRoomRadius
 		LootService:GiveItem(player, item) -> number added
 		LootService:TakeAll(player) -> { BagItem }      -- extraction / death drops (milestones 6-7)
+		LootService:RemoveItem(player, uid) -> BagItem? -- e.g. a Rift Scroll consumed by its channel
+		LootService:RegisterUseHandler(kind, handler)   -- items whose Use another service runs (Rift Scroll)
 		LootService:GetRelicIdentity(uid) -> RelicIdentity?
 		LootService:SpawnLoot(item, floorPoint) -> Model -- enemy drops (milestone 5)
 	Signals:
-		BagChanged(player, slots), TierChanged(player, tierId, resonance)
+		BagChanged(player, slots), TierChanged(player, tierId, resonance),
+		BagLost(player, items)   -- the bag was emptied by death or leaving (raid results)
 ]]
 
 local CollectionService = game:GetService("CollectionService")
@@ -75,7 +78,14 @@ local LootService = {
 	AuraTag = AURA_TAG,
 	BagChanged = Signal.new() :: Signal.Signal<Player, BagSlots>,
 	TierChanged = Signal.new() :: Signal.Signal<Player, TierId, number>,
+	BagLost = Signal.new() :: Signal.Signal<Player, { BagItem }>,
 }
+
+-- A use handler decides what Use does for an item kind: "Consume" removes one now,
+-- "Keep" leaves it in the bag (the handler may remove it later), "Reject" shows "can't use".
+export type UseResult = "Consume" | "Keep" | "Reject"
+export type UseHandler = (player: Player, character: Model, item: BagItem) -> UseResult
+local useHandlers: { [string]: UseHandler } = {}
 
 local bags: { [Player]: Bag } = {}
 local tiers: { [Player]: TierId } = {}
@@ -377,15 +387,24 @@ end
 
 -- Bag actions -----------------------------------------------------------------------
 
-local function useItem(player: Player, character: Model, item: BagItem): boolean
+local function useItem(player: Player, character: Model, item: BagItem): UseResult
+	local handler = useHandlers[item.Kind]
+	if handler then
+		local ok, result = pcall(handler, player, character, Bag.copyItem(item))
+		if not ok then
+			warn(`[LootService] use handler for {item.Kind} failed: {result}`)
+			return "Reject"
+		end
+		return result
+	end
 	if item.Kind == "ManaPotion" then
 		CombatService:RestoreMana(player)
-		return true
+		return "Consume"
 	elseif item.Kind == "HealingDraught" then
 		CombatService:HealOverTime(character)
-		return true
+		return "Consume"
 	end
-	return false
+	return "Reject"
 end
 
 local function onBagAction(player: Player, action: unknown, slot: unknown)
@@ -421,9 +440,12 @@ local function onBagAction(player: Player, action: unknown, slot: unknown)
 			pushBag(player, { Kind = "CantUse", Item = Bag.copyItem(item) })
 			return
 		end
-		if useItem(player, character, item) then
+		local result = useItem(player, character, item)
+		if result == "Consume" then
 			local used = Bag.remove(bag, slot, 1)
 			pushBag(player, { Kind = "Used", Item = used, Count = 1 })
+		elseif result == "Reject" then
+			pushBag(player, { Kind = "CantUse", Item = Bag.copyItem(item) })
 		end
 	else
 		local dropped = Bag.remove(bag, slot)
@@ -458,6 +480,7 @@ local function onCharacterAdded(player: Player, character: Model)
 			return
 		end
 		local lost = Bag.clear(getBag(player))
+		LootService.BagLost:Fire(player, lost)
 		forgetIdentities(lost)
 		if #lost > 0 then
 			pushBag(player, { Kind = "Lost", Count = #lost })
@@ -504,7 +527,9 @@ function LootService:Start()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		local bag = bags[player]
 		if bag then
-			forgetIdentities(Bag.clear(bag)) -- DOC: leaving mid-raid counts as death
+			local lost = Bag.clear(bag)
+			LootService.BagLost:Fire(player, lost)
+			forgetIdentities(lost) -- DOC: leaving mid-raid counts as death
 		end
 		bags[player] = nil
 		tiers[player] = nil
@@ -554,6 +579,22 @@ function LootService:TakeAll(player: Player): { BagItem }
 	local items = Bag.clear(getBag(player))
 	pushBag(player, nil)
 	return items
+end
+
+function LootService:RemoveItem(player: Player, uid: number): BagItem?
+	local bag = getBag(player)
+	for slot, item in bag.Slots do
+		if item and item.Uid == uid then
+			local removed = Bag.remove(bag, slot)
+			pushBag(player, if removed then { Kind = "Used", Item = Bag.copyItem(removed), Count = removed.Count } else nil)
+			return removed
+		end
+	end
+	return nil
+end
+
+function LootService:RegisterUseHandler(kind: string, handler: UseHandler)
+	useHandlers[kind] = handler
 end
 
 function LootService:GetRelicIdentity(uid: number): RelicIdentity?

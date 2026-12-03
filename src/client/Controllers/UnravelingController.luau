@@ -136,7 +136,9 @@ function UnravelingController.Start(_self: any)
 		local ruin = Workspace:FindFirstChild("Ruin")
 		local start = ruin and ruin:GetAttribute("RaidStartServerTime")
 		local schedule = ruin and getSchedule(ruin)
-		if not (ruin and type(start) == "number" and schedule) then
+		-- Wizards waiting in the Tower see MatchController's banner instead.
+		local inRaid = Players.LocalPlayer:GetAttribute("InRaid") ~= false
+		if not (ruin and type(start) == "number" and schedule and inRaid) then
 			screen.Enabled = false
 			return
 		end

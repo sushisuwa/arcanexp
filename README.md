@@ -40,9 +40,13 @@ In Studio only, two BindableFunctions drive the real thing:
 
 - Enemies: `ArcaneServerDebug:Invoke("spawnEnemy", "AnimatedArmor", floorPoint)` (or `"ArcaneWisp"`, `"Mimic"`),
   `("enemies")`, `("clearEnemies")`.
+- Round loop: `ArcaneServerDebug:Invoke("startRaid", 6)` (everyone in, x6 speed), `("match")`, `("endRaid")`,
+  `("extract", player, "Waystone")`, `("stash", player)`, `("queue", player, true)`.
 
-Tests: `require(game.ServerStorage.Tests.ruin.RunRuinTests)()`, `require(game.ServerStorage.Tests.loot.RunLootTests)()`
-and `require(game.ServerStorage.Tests.enemies.RunEnemyTests)()`.
-More detail: `docs/ruin.md`, `docs/loot.md`, `docs/enemies.md`.
+Tests: `require(game.ServerStorage.Tests.ruin.RunRuinTests)()`, `require(game.ServerStorage.Tests.loot.RunLootTests)()`,
+`require(game.ServerStorage.Tests.enemies.RunEnemyTests)()` and `require(game.ServerStorage.Tests.extraction.RunExtractionTests)()`.
+More detail: `docs/ruin.md`, `docs/loot.md`, `docs/enemies.md`, `docs/extraction.md`.
+
+On Play you spawn in the Tower; press F at the Raid Portal to queue (see `docs/extraction.md`).
 
 Both are created only when `RunService:IsStudio()` is true.
