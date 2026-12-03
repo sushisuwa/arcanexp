@@ -186,7 +186,13 @@ function Armor.act(enemy: Enemy, now: number)
 		end
 	elseif state == "Chase" then
 		local goal = enemy.LastKnown
-		if goal then
+		local target = Enemy.target(enemy)
+		local melee = enemy.Def.Melee
+		if target and melee and flat(target.Feet - Enemy.feet(enemy)).Magnitude <= melee.Range - 2 then
+			-- Close enough to swing: don't shove into the player between swings.
+			Enemy.stop(enemy)
+			Enemy.face(enemy, target.Position)
+		elseif goal then
 			Enemy.moveTo(enemy, goal, move.WalkSpeed, now)
 		else
 			Enemy.stop(enemy)

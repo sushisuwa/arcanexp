@@ -199,10 +199,17 @@ function Mimic.act(enemy: Enemy, now: number)
 	if state == "Dormant" then
 		return
 	elseif state == "Idle" then
-		Enemy.returnHome(enemy, now)
+		-- Walk all the way back onto its spot (returnHome stops within a few
+		-- studs), since the chest reappears exactly there.
+		local offHome = flat(Enemy.feet(enemy) - enemy.Home).Magnitude
+		if offHome > 1 then
+			Enemy.moveTo(enemy, enemy.Home, def.Move.ReturnSpeed, now)
+		else
+			Enemy.stop(enemy)
+		end
 		local lungeDef = def.Lunge
 		local idleSince: number? = enemy.Data.IdleSince
-		local home = flat(Enemy.feet(enemy) - enemy.Home).Magnitude <= 1.5
+		local home = offHome <= 1.5
 		if lungeDef and idleSince and home and now - idleSince >= lungeDef.RedisguiseAfter then
 			-- Nobody close enough to see it change back.
 			for _, target in enemy.Context.Targets() do

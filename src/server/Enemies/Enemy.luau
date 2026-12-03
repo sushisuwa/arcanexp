@@ -236,7 +236,10 @@ local function bubble(enemy: Enemy, text: string, color: Color3, duration: numbe
 	gui.Name = "EnemyBubble"
 	gui.Size = UDim2.fromOffset(40, 40)
 	gui.StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0)
-	gui.AlwaysOnTop = true
+	-- Not AlwaysOnTop: walls hide it (no free wallhack), and AlwaysOnTop
+	-- billboards didn't draw at all in Jalen's Studio playtests.
+	gui.AlwaysOnTop = false
+	gui.LightInfluence = 0
 	gui.MaxDistance = 120
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)

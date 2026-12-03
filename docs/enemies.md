@@ -66,6 +66,7 @@ Everything the doc doesn't pin down is marked `GUESS` in `Config/Enemies.luau`. 
   distance.
 - **Alert pause** of 0.7 s before chasing, and enemies react to being hurt.
 - **Mimic re-disguise** after 8 s idle at home with nobody within 12 studs.
+- **"!" / "?" bubble** is hidden by walls (not drawn on top), so it never gives away an enemy behind a wall.
 - **Wisp** is immune to Fireball's knockdown (it floats), flees for 1.5 s, 20 studs.
 - **Animations**: the Armor uses Roblox's default R6 idle and walk; the Mimic's mouth and the Armor's swing
   are moved in code. Placeholder until the polish milestone.
