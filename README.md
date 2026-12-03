@@ -38,7 +38,11 @@ In Studio only, two BindableFunctions drive the real thing:
 - Loot: `ArcaneServerDebug:Invoke("give", player, "Relic", "Rare")`, `("bag", player)`, `("emptyBag", player)`,
   `("aura", model, "Blazing")`; client `ArcaneDebug:Invoke("toggleBag")`, `("bagAction", "Drop", slot)`, `("bag")`.
 
-Tests: `require(game.ServerStorage.Tests.ruin.RunRuinTests)()` and `require(game.ServerStorage.Tests.loot.RunLootTests)()`.
-More detail: `docs/ruin.md`, `docs/loot.md`.
+- Enemies: `ArcaneServerDebug:Invoke("spawnEnemy", "AnimatedArmor", floorPoint)` (or `"ArcaneWisp"`, `"Mimic"`),
+  `("enemies")`, `("clearEnemies")`.
+
+Tests: `require(game.ServerStorage.Tests.ruin.RunRuinTests)()`, `require(game.ServerStorage.Tests.loot.RunLootTests)()`
+and `require(game.ServerStorage.Tests.enemies.RunEnemyTests)()`.
+More detail: `docs/ruin.md`, `docs/loot.md`, `docs/enemies.md`.
 
 Both are created only when `RunService:IsStudio()` is true.

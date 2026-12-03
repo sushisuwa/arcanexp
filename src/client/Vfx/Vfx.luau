@@ -9,6 +9,7 @@ local TweenService = game:GetService("TweenService")
 
 local SpellMath = require(ReplicatedStorage.Shared.SpellMath)
 local SpellsConfig = require(ReplicatedStorage.Shared.Config.Spells)
+local EnemiesConfig = require(ReplicatedStorage.Shared.Config.Enemies)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 type SpellDef = Types.SpellDef
@@ -169,7 +170,8 @@ function Vfx.onProjectileSpawned(payload: Types.ProjectileSpawnedPayload, isMine
 			return
 		end
 	end
-	local spell = SpellsConfig.get(payload.SpellId)
+	-- Enemy projectiles (the Wisp's bolt) aren't player spells; they live in Config/Enemies.
+	local spell = SpellsConfig.get(payload.SpellId) or EnemiesConfig.spell(payload.SpellId)
 	local projectileDef = if spell then spell.Projectile else nil
 	if not (spell and projectileDef) then
 		return

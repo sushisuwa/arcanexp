@@ -3,7 +3,7 @@
 	Pickups: greybox models for loot lying in the world, each with an F prompt.
 
 	Relics sit in a small closed chest, so every relic looks the same until you
-	pick it up (DOC: rarity is visible on pickup). Mimics (milestone 5) will copy
+	pick it up (DOC: rarity is visible on pickup). Mimics (Enemies/Mimic) use
 	this chest. Other items are simple glowing shapes in their item colour.
 
 	Hand-built models can replace these later: only this file changes.
