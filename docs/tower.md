@@ -49,8 +49,13 @@ The four stations stand around the hall, facing the middle; press **F** at one t
 Quicksilver Core -10% cooldowns. **Trinkets** (GUESS): Mender's Charm +10 max health, Wellspring Locket
 +15% mana regen, Strider's Anklet +6% move speed. Your core shows as a gem in a brass setting on your staff.
 
-**Spells.** Every new wizard knows all four MVP spells (DOC), so the desk has nothing to teach yet. Jalen
-chose (2026-12-03) to add Frost Lance next, learnable only here.
+**Spells.** Every new wizard knows all four MVP spells (DOC). Jalen chose (2026-12-03) to add
+**Frost Lance** next, learnable only here: study a Frost Lance Spell Page (Libraries drop them) for 60
+Aether, or spend 8 Research Notes. It's an ice spear (GUESS: 20 mana, 2.5 s cooldown, 16 damage) that
+slows whoever it hits to half speed for 3 s. Another hit refreshes the slow; it never stacks. A Ward that
+soaks the whole hit, spawn protection or a PvE raid's truce stops the slow too. Chilled wizards and enemies
+turn icy blue and shed frost. Code: `Config/Spells` (FrostLance), `Server/Combat/Chill.luau`,
+`SpellMath.addChill`, `Client/Controllers/ChillVfxController.luau`; tests in `tests/spells`.
 
 ## Going in, coming back
 
@@ -100,7 +105,8 @@ Net: `TowerState` (S->owner), `TowerAction` (C->S).
 
 ## Testing
 
-Unit tests: `require(game.ServerStorage.Tests.tower.RunTowerTests)()`.
+Unit tests: `require(game.ServerStorage.Tests.tower.RunTowerTests)()` and
+`require(game.ServerStorage.Tests.spells.RunSpellTests)()` (Frost Lance).
 
 Studio hooks: `ArcaneServerDebug:Invoke("profile", player)`, `("rejoin", player)` (save, release, load
 again), `("stashAdd", player, kind, opts)`, `("aether", player, n)`, `("forgetSpell", player, id)`,

@@ -135,6 +135,90 @@ local function makeArcane(spell: SpellDef): BasePart
 	return core
 end
 
+-- Frost Lance: a spear of ice flying point first. The root faces along the flight
+-- (placeBall), so the crystal runs along its Z axis with the tip toward -Z. A glassy
+-- four-sided shaft with a glowing heart, a diamond tip, two smaller shards behind it,
+-- a pale trail and frost mist.
+local function makeFrost(spell: SpellDef): BasePart
+	local F = SV.Frost
+	local length, width = F.ShardLength, F.ShardWidth
+	local core = Particles.part(Enum.PartType.Ball, Vector3.one * width * 0.6, CFrame.identity, F.Ice, nil, folder)
+	core.Name = spell.Id
+	core.Transparency = 0.3
+	local twist = CFrame.Angles(0, 0, math.rad(45)) -- diamond cross-section
+	local function crystal(size: Vector3, at: CFrame, color: Color3, material: Enum.Material, transparency: number)
+		local part = Particles.part(Enum.PartType.Block, size, at, color, material, folder)
+		part.Anchored = false
+		part.Massless = true
+		part.Transparency = transparency
+		if material == Enum.Material.Glass then
+			part.Reflectance = 0.15
+		end
+		weld(part, core)
+		part.Parent = core
+	end
+	-- Shaft, mostly behind the root so the tip leads.
+	local back = length * 0.3
+	crystal(Vector3.new(width, width, length), CFrame.new(0, 0, back) * twist, F.Ice, Enum.Material.Glass, 0.2)
+	crystal(Vector3.new(width * 0.45, width * 0.45, length * 0.85), CFrame.new(0, 0, back) * twist, F.Deep, Enum.Material.Neon, 0.25)
+	-- Tip: a cube turned onto its corner so a point leads.
+	local tipSize = width * 0.95
+	local tipAt = CFrame.new(0, 0, back - length / 2 - tipSize * 0.3) * CFrame.Angles(math.rad(45), math.rad(35.26), 0)
+	crystal(Vector3.one * tipSize, tipAt, F.Ice, Enum.Material.Glass, 0.15)
+	-- Two splinters flaring out behind.
+	for _, side in { -1, 1 } do
+		local at = CFrame.new(side * width * 0.75, -width * 0.1, back + length * 0.25)
+			* CFrame.Angles(0, math.rad(side * 12), 0)
+			* twist
+		crystal(Vector3.new(width * 0.55, width * 0.55, length * 0.45), at, F.Ice, Enum.Material.Glass, 0.25)
+	end
+	makeTrail(core, width * 1.4, F.Ice, F.Deep, F.TrailLifetime)
+	local center = Instance.new("Attachment")
+	center.Position = Vector3.new(0, 0, back)
+	center.Parent = core
+	Particles.emitter(center, { -- frost mist shed along the shaft
+		Texture = Tex.Glow,
+		Color = ColorSequence.new(WHITE, F.Ice),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, width * 1.2), NumberSequenceKeypoint.new(1, width * 2.5) }),
+		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.55), NumberSequenceKeypoint.new(1, 1) }),
+		Lifetime = NumberRange.new(0.25, 0.45),
+		Speed = NumberRange.new(0.5, 1.5),
+		Rate = F.MistRate,
+		LightEmission = 0.6,
+	})
+	Particles.emitter(center, { -- glinting ice flakes
+		Texture = Tex.Spark,
+		Color = ColorSequence.new(WHITE, F.Ice),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, width * 0.5), NumberSequenceKeypoint.new(1, 0) }),
+		Lifetime = NumberRange.new(0.3, 0.6),
+		Speed = NumberRange.new(1, 3),
+		Acceleration = Vector3.new(0, -6, 0),
+		Rate = 40,
+		LightEmission = 1,
+		RotSpeed = NumberRange.new(-120, 120),
+	})
+	return core
+end
+
+-- Frost Lance hit: a pale burst plus little ice chips thrown off the surface.
+local function frostImpact(position: Vector3, normal: Vector3?)
+	local F = SV.Frost
+	Vfx.impact(position, F.Ice, 1, normal)
+	local out = if normal and normal.Magnitude > 1e-3 then normal.Unit else Vector3.yAxis
+	for _ = 1, F.ImpactChips do
+		local dir = (out + Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 1.6).Unit
+		local size = Vector3.one * (0.12 + math.random() * 0.18)
+		local spin = CFrame.Angles(math.random() * 6, math.random() * 6, math.random() * 6)
+		local chip = Particles.part(Enum.PartType.Block, size, CFrame.new(position) * spin, F.Ice, Enum.Material.Glass, folder)
+		chip.Transparency = 0.1
+		local travel = 1.5 + math.random() * 2
+		Particles.fadeOut(chip, 0.45, {
+			CFrame = CFrame.new(position + dir * travel - Vector3.new(0, 0.6, 0)) * spin * CFrame.Angles(2, 1, 0),
+			Transparency = 1,
+		})
+	end
+end
+
 -- Fireball: no solid ball and no trail beam. A small, faint white-hot heart inside
 -- a flickering head of flame, with tongues of fire peeling off behind it in world
 -- space (so they stream back as it flies and curl upward), smoke and embers. The light flickers (see fireLights below).
@@ -250,7 +334,8 @@ end
 local fireLights: { [PointLight]: number } = {}
 
 local function makeBall(spell: SpellDef): BasePart
-	local core = if styleOf(spell) == "Fire" then makeFire(spell) else makeArcane(spell)
+	local style = styleOf(spell)
+	local core = if style == "Fire" then makeFire(spell) elseif style == "Frost" then makeFrost(spell) else makeArcane(spell)
 	local light = Instance.new("PointLight")
 	light.Color = if styleOf(spell) == "Fire" then SV.FireOuter else spell.Vfx.Color
 	light.Range = spell.Vfx.Size * SV.LightRangePerStud
@@ -421,6 +506,8 @@ local function impact(visual: Visual, position: Vector3, exploded: boolean)
 		Vfx.explosion(position, explosion.Radius)
 	elseif styleOf(spell) == "Fire" then
 		Vfx.impact(position, SV.FireOuter, spell.Vfx.Size, visual.HitNormal)
+	elseif styleOf(spell) == "Frost" then
+		frostImpact(position, visual.HitNormal)
 	else
 		Vfx.impact(position, spell.Vfx.Color, spell.Vfx.Size, visual.HitNormal)
 	end

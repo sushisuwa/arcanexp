@@ -22,6 +22,7 @@ local StateMachine = require(Shared.Enemies.EnemyStateMachine)
 
 local Pickups = require(script.Parent.Parent.Loot.Pickups)
 local Ragdoll = require(script.Parent.Parent.Combat.Ragdoll)
+local Chill = require(script.Parent.Parent.Combat.Chill)
 local EnemyRigs = require(script.Parent.EnemyRigs)
 local Enemy = require(script.Parent.Enemy)
 
@@ -143,7 +144,7 @@ local function lunge(enemy: Enemy)
 	local from = enemy.Root.Position
 	local offset = flat(victim.Position - from)
 	local direction = if offset.Magnitude > 0.1 then offset.Unit else enemy.Root.CFrame.LookVector
-	humanoid.WalkSpeed = def.Speed
+	humanoid.WalkSpeed = def.Speed * Chill.factor(enemy.Model) -- a chilled Mimic lunges slower too
 	humanoid:MoveTo(from + direction * (offset.Magnitude + 4))
 	humanoid.Jump = true
 	local bitten = false

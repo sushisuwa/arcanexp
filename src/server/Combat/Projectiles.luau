@@ -13,6 +13,7 @@ local SpellMath = require(ReplicatedStorage.Shared.SpellMath)
 local Types = require(ReplicatedStorage.Shared.Types)
 local Damage = require(script.Parent.Damage)
 local Explosion = require(script.Parent.Explosion)
+local Chill = require(script.Parent.Chill)
 
 type SpellDef = Types.SpellDef
 type ProjectileDef = Types.ProjectileDef
@@ -71,7 +72,12 @@ local function step(projectile: Projectile, dt: number)
 		local hitPosition = projectile.Position + travel.Unit * result.Distance
 		local character = Damage.characterFromPart(result.Instance)
 		if character and def.DirectDamage > 0 then
-			Damage.apply(character, def.DirectDamage, projectile.Source)
+			local dealt = Damage.apply(character, def.DirectDamage, projectile.Source)
+			-- Frost Lance slows only on a hit that lands: a Ward that soaks it all,
+			-- spawn protection or a PvE raid's truce stop the chill too (GUESS).
+			if def.Chill and dealt > 0 then
+				Chill.apply(character, def.Chill)
+			end
 		end
 		finish(projectile, hitPosition, travel.Unit)
 		return

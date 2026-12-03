@@ -3,7 +3,7 @@
 
 -- How the server resolves a spell. New spells reuse a kind and add config, so
 -- most post-MVP spells (Frost Lance, Chain Lightning...) only need a new kind
--- when their behaviour is genuinely new.
+-- when their behaviour is genuinely new. Frost Lance is a Projectile with a Chill.
 export type SpellKind = "Projectile" | "Blink" | "Ward"
 
 export type ExplosionDef = {
@@ -25,6 +25,12 @@ export type ProjectileDef = {
 	DirectDamage: number, -- damage to a character the projectile touches
 	ExplodeOnExpire: boolean, -- explode at max range instead of fizzling
 	Explosion: ExplosionDef?,
+	Chill: ChillDef?, -- slows whoever it hits (Frost Lance)
+}
+
+export type ChillDef = {
+	SpeedMult: number, -- move speed multiplier while chilled (0.5 = half speed)
+	Duration: number, -- seconds; a new hit refreshes it
 }
 
 export type BlinkDef = {

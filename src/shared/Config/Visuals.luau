@@ -18,10 +18,11 @@ Visuals.Textures = {
 
 -- How each projectile looks in flight. Style picks the code path in Client/Vfx;
 -- spells not listed use "Arcane" with their Config/Spells colour.
-export type ProjectileStyle = "Arcane" | "Fire"
+export type ProjectileStyle = "Arcane" | "Fire" | "Frost"
 Visuals.ProjectileStyles = {
 	ArcaneBolt = "Arcane",
 	Fireball = "Fire",
+	FrostLance = "Frost",
 	WispBolt = "Arcane",
 } :: { [string]: ProjectileStyle }
 
@@ -41,6 +42,25 @@ Visuals.Spells = {
 	-- reappears at the destination with the arrival burst.
 	BlinkVanishSeconds = 0.2,
 	BlinkVanishMax = 0.8, -- the caster reappears by then even if the server never answers
+	-- Frost Lance in flight: a spear of ice (a long four-sided crystal with two
+	-- smaller ones behind it), a pale trail and drifting frost.
+	Frost = {
+		ShardLength = 2.6, -- studs, along the flight direction
+		ShardWidth = 0.42,
+		Ice = Color3.fromRGB(190, 240, 255),
+		Deep = Color3.fromRGB(80, 170, 235),
+		TrailLifetime = 0.22,
+		MistRate = 70,
+		ImpactChips = 8, -- little ice chips thrown out on a hit (client-only)
+	},
+	-- A chilled character (Frost Lance's slow): an icy tint and falling frost.
+	Chilled = {
+		Fill = Color3.fromRGB(150, 220, 255),
+		FillTransparency = 0.65,
+		Outline = Color3.fromRGB(225, 250, 255),
+		OutlineTransparency = 0.35,
+		FlakeRate = 18,
+	},
 	FireCore = Color3.fromRGB(255, 230, 150),
 	FireOuter = Color3.fromRGB(255, 120, 30),
 	FireDeep = Color3.fromRGB(150, 30, 10),
@@ -237,6 +257,8 @@ Visuals.Animations = {
 			{ Pose = "Sling", Delay = 0.3, In = 0.16, Hold = 0.15, Out = 0.4 },
 		},
 		-- Held past BlinkVanishSeconds so the wizard reappears mid-lunge.
+		-- A harder jab than the Bolt, held a moment longer as the lance leaves.
+		FrostLance = { { Pose = "Thrust", Aim = true, Delay = 0, In = 0.08, Hold = 0.2, Out = 0.3 } },
 		Blink = { { Pose = "Dash", Delay = 0, In = 0.05, Hold = 0.3, Out = 0.3 } },
 		Ward = { { Pose = "Guard", Delay = 0, In = 0.12, Hold = 0.45, Out = 0.35 } },
 	} :: { [string]: { PoseStep } },

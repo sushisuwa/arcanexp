@@ -11,8 +11,8 @@ local Spells = {}
 
 Spells.SlotCount = 4 -- DOC: 4 equipped spell slots
 
--- DOC: every new wizard knows all four MVP spells. PlayerDataService/TowerService
--- will replace this with the player's chosen loadout in milestone 8.
+-- DOC: every new wizard knows all four MVP spells and starts with them in the slots.
+-- Their saved loadout (TowerService) replaces this. Frost Lance must be learned.
 Spells.DefaultLoadout = { "ArcaneBolt", "Fireball", "Blink", "Ward" } :: { string }
 
 Spells.Mana = {
@@ -97,6 +97,31 @@ Spells.Definitions = {
 			},
 		},
 		Vfx = { Color = Color3.fromRGB(255, 120, 30), Size = 2.2 },
+	},
+
+	-- Jalen (2026-12-03): the first spell past the MVP four, learnable only at the
+	-- Tower's Research Desk (a Spell Page plus Aether, or Research Notes). The doc
+	-- names it as a post-MVP spell without numbers, so all of these are GUESS.
+	FrostLance = {
+		Id = "FrostLance",
+		DisplayName = "Frost Lance",
+		Kind = "Projectile",
+		ManaCost = 20, -- GUESS: between Bolt (8) and Fireball (30)
+		Cooldown = 2.5, -- GUESS
+		Projectile = {
+			Speed = 150, -- GUESS: nearly as fast as Bolt, so the slow is easy to land
+			MaxRange = 260, -- GUESS
+			HitRadius = 0.7, -- GUESS
+			Gravity = 0, -- GUESS
+			DirectDamage = 16, -- GUESS: a bit more than a Bolt, far less than a Fireball
+			ExplodeOnExpire = false,
+			Explosion = nil,
+			Chill = {
+				SpeedMult = 0.5, -- GUESS: half speed
+				Duration = 3, -- GUESS: seconds; another hit refreshes it, it doesn't stack
+			},
+		},
+		Vfx = { Color = Color3.fromRGB(140, 220, 255), Size = 1 },
 	},
 
 	Blink = {
