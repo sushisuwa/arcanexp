@@ -101,6 +101,10 @@ local function watchCharacter(character: Model, player: Player?)
 		return
 	end
 	humanoid.Died:Connect(function()
+		if not player then
+			-- Stand-ins go limp like players do (CombatService ragdolls players on death).
+			CombatService:KnockDown(character)
+		end
 		onWizardDied(character, player)
 	end)
 end

@@ -42,9 +42,14 @@ In Studio only, two BindableFunctions drive the real thing:
   `("enemies")`, `("clearEnemies")`.
 - Round loop: `ArcaneServerDebug:Invoke("startRaid", 6)` (everyone in, x6 speed), `("match")`, `("endRaid")`,
   `("extract", player, "Waystone")`, `("stash", player)`, `("queue", player, true)`.
+- Death and PvP: `ArcaneServerDebug:Invoke("spawnWizard", floorPoint, player or "rival", items?)` (a stand-in second wizard),
+  `("bodies")`, `("downed")`, `("revive", character)`, `("protect", player)`, `("raidMode", "PvE")`;
+  client `ArcaneDebug:Invoke("holdPrompt", prompt)`, `("bodyAction", "TakeAll")`, `("cast", 5)` (the readied Spell Page).
 
 Tests: `require(game.ServerStorage.Tests.ruin.RunRuinTests)()`, `require(game.ServerStorage.Tests.loot.RunLootTests)()`
-and `require(game.ServerStorage.Tests.enemies.RunEnemyTests)()`.
-More detail: `docs/ruin.md`, `docs/loot.md`, `docs/enemies.md`, `docs/visuals.md` (spell effects, wizard gear, room dressing, lighting).
+`require(game.ServerStorage.Tests.enemies.RunEnemyTests)()`, `require(game.ServerStorage.Tests.extraction.RunExtractionTests)()`
+and `require(game.ServerStorage.Tests.death.RunDeathTests)()`.
+More detail: `docs/ruin.md`, `docs/loot.md`, `docs/enemies.md`, `docs/visuals.md` (spell effects, wizard gear, room dressing, lighting),
+`docs/extraction.md`, `docs/death.md` (downed state, loot bags, page theft, spawn protection, PvE raids).
 
 Both are created only when `RunService:IsStudio()` is true.
