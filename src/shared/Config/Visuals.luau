@@ -41,6 +41,28 @@ Visuals.Spells = {
 	-- reappears at the destination with the arrival burst.
 	BlinkVanishSeconds = 0.2,
 	BlinkVanishMax = 0.8, -- the caster reappears by then even if the server never answers
+	-- Frost Lance (a melee thrust, Config/Spells): a long lance of ice shoots out of the
+	-- staff crystal to the tip, stays in the wizard's hands for the lunge, then shatters.
+	Frost = {
+		Width = 0.45, -- studs, the shaft's thickness (a diamond cross-section)
+		TipLength = 2.4, -- studs, the sharpened point at the far end
+		GrowSeconds = 0.08, -- the lance shoots out from the staff
+		HoldSeconds = 0.22, -- stays out while the wizard lunges
+		ShatterSeconds = 0.3, -- breaks into chips and fades
+		Ice = Color3.fromRGB(190, 240, 255),
+		Deep = Color3.fromRGB(80, 170, 235),
+		SpikeEvery = 3.5, -- studs between the frost spikes along the shaft
+		ShatterChipsPerStud = 0.6, -- ice chips shed along the shaft when it breaks
+		ImpactChips = 8, -- little ice chips thrown out where the tip hits
+	},
+	-- A chilled character (Frost Lance's slow): an icy tint and falling frost.
+	Chilled = {
+		Fill = Color3.fromRGB(150, 220, 255),
+		FillTransparency = 0.65,
+		Outline = Color3.fromRGB(225, 250, 255),
+		OutlineTransparency = 0.35,
+		FlakeRate = 18,
+	},
 	FireCore = Color3.fromRGB(255, 230, 150),
 	FireOuter = Color3.fromRGB(255, 120, 30),
 	FireDeep = Color3.fromRGB(150, 30, 10),
@@ -182,6 +204,16 @@ Visuals.Animations = {
 	-- crosshair (a bigger bend lifts it right onto it; checked in Studio).
 	Hold = { RElbow = { 16, 0, 0 }, RWrist = { -26, 0, 0 } } :: Pose,
 	Poses = {
+		Lance = { -- Frost Lance: lunge in, staff stretched all the way out along the aim (aimed)
+			Waist = { -16, 28, 0 }, -- lean into it, right shoulder forward
+			Neck = { 10, -24, 0 }, -- keep the eyes on the target
+			LShoulder = { -45, 0, -20 }, -- free arm thrown back for balance
+			LElbow = { 20, 0, 0 },
+			RHip = { 40, 0, 0 }, -- front leg reaching forward
+			RKnee = { -35, 0, 0 },
+			LHip = { -30, 0, 0 }, -- back leg pushing off
+			LKnee = { -15, 0, 0 },
+		},
 		Thrust = { -- Arcane Bolt: jab the staff at the target (the arm is aimed, see AimGrip)
 			RShoulder = { 80, 0, -10 },
 			RElbow = { 5, 0, 0 },
@@ -236,6 +268,9 @@ Visuals.Animations = {
 			{ Pose = "Coil", Delay = 0, In = 0.22, Hold = 0.1, Out = 0.2 },
 			{ Pose = "Sling", Delay = 0.3, In = 0.16, Hold = 0.15, Out = 0.4 },
 		},
+		-- The staff stretched out along the aim through the whole lunge (Config/Spells
+		-- FrostLance.Lunge.DashTime), then a slower recovery.
+		FrostLance = { { Pose = "Lance", Aim = true, Delay = 0, In = 0.07, Hold = 0.28, Out = 0.35 } },
 		-- Held past BlinkVanishSeconds so the wizard reappears mid-lunge.
 		Blink = { { Pose = "Dash", Delay = 0, In = 0.05, Hold = 0.3, Out = 0.3 } },
 		Ward = { { Pose = "Guard", Delay = 0, In = 0.12, Hold = 0.45, Out = 0.35 } },

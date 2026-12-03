@@ -58,4 +58,25 @@ function SpellMath.isFiniteVector(v: Vector3): boolean
 	return true
 end
 
+-- Frost Lance's chill. A chill is a speed multiplier until a time. A new chill on an
+-- already chilled target keeps the stronger slow and the later end; it never stacks
+-- into a bigger slow.
+export type Chill = { Mult: number, Until: number }
+
+function SpellMath.addChill(current: Chill?, mult: number, duration: number, now: number): Chill
+	local mult01 = math.clamp(mult, 0, 1)
+	if current and current.Until > now then
+		return { Mult = math.min(current.Mult, mult01), Until = math.max(current.Until, now + duration) }
+	end
+	return { Mult = mult01, Until = now + duration }
+end
+
+-- The speed multiplier a chill gives at `now` (1 once it has worn off).
+function SpellMath.chillFactor(chill: Chill?, now: number): number
+	if chill and chill.Until > now then
+		return chill.Mult
+	end
+	return 1
+end
+
 return SpellMath

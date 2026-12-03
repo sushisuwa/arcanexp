@@ -33,6 +33,7 @@
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
+local StarterPlayer = game:GetService("StarterPlayer")
 
 local Net = require(ReplicatedStorage.Shared.Net)
 local Signal = require(ReplicatedStorage.Shared.Signal)
@@ -49,6 +50,8 @@ local Ragdoll = require(Combat.Ragdoll)
 local Ward = require(Combat.Ward)
 local WizardState = require(Combat.WizardState)
 local Modifiers = require(Combat.Modifiers)
+local Chill = require(Combat.Chill)
+local Lunge = require(Combat.Lunge)
 
 type SpellDef = Types.SpellDef
 type DamageSource = Types.DamageSource
@@ -134,6 +137,17 @@ end
 
 -- Characters ----------------------------------------------------------------
 
+-- Walk speed = the base speed x the trinket bonus x Frost Lance's chill.
+local function refreshWalkSpeed(player: Player)
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if not (character and humanoid and humanoid.Health > 0) then
+		return
+	end
+	local base = StarterPlayer.CharacterWalkSpeed * Modifiers.get(player).WalkSpeedMult
+	humanoid.WalkSpeed = base * Chill.factor(character)
+end
+
 local function onCharacterAdded(player: Player, character: Model)
 	local humanoid = character:WaitForChild("Humanoid", 10)
 	if not (humanoid and humanoid:IsA("Humanoid")) then
@@ -153,6 +167,7 @@ local function onCharacterAdded(player: Player, character: Model)
 
 	humanoid.Died:Connect(function()
 		Ward.clear(character)
+		Chill.clear(character)
 		Ragdoll.apply(character, 0, nil, true)
 	end)
 end
@@ -228,6 +243,17 @@ local function resolveSpell(player: Player, character: Model, root: BasePart, sp
 			local from, to = Blink.cast(character, blinkDef, aimPoint)
 			local payload: Types.SpellEffectPayload =
 				{ SpellId = spell.Id, CasterUserId = player.UserId, From = from, To = to }
+			spellEffectRemote:FireAllClients(payload)
+		end
+	elseif spell.Kind == "Lunge" then
+		-- Frost Lance: the hits land now; the caster's client plays the lunge forward.
+		local lungeDef = spell.Lunge
+		if lungeDef then
+			local origin = safeCastOrigin(character, root)
+			local direction = SpellMath.aimDirection(origin, aimPoint, root.CFrame.LookVector)
+			local tip = Lunge.strike(lungeDef, source, origin, direction)
+			local payload: Types.SpellEffectPayload =
+				{ SpellId = spell.Id, CasterUserId = player.UserId, From = origin, To = tip }
 			spellEffectRemote:FireAllClients(payload)
 		end
 	elseif spell.Kind == "Ward" then
@@ -370,6 +396,12 @@ function CombatService:Start()
 	for _, player in Players:GetPlayers() do
 		onPlayerAdded(player)
 	end
+	Chill.Changed:Connect(function(model: Model)
+		local player = Players:GetPlayerFromCharacter(model)
+		if player then
+			refreshWalkSpeed(player)
+		end
+	end)
 end
 
 -- Public API ----------------------------------------------------------------
@@ -431,7 +463,7 @@ function CombatService:SetModifiers(player: Player, mods: Modifiers.Modifiers?)
 		local wasFull = humanoid.Health >= humanoid.MaxHealth
 		humanoid.MaxHealth = maxHealth
 		humanoid.Health = if wasFull then maxHealth else math.min(humanoid.Health, maxHealth)
-		humanoid.WalkSpeed = game:GetService("StarterPlayer").CharacterWalkSpeed * m.WalkSpeedMult
+		refreshWalkSpeed(player)
 	end
 end
 

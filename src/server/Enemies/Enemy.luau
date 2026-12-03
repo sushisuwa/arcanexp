@@ -33,6 +33,7 @@ local LootRoller = require(Shared.Loot.LootRoller)
 
 local EnemyRigs = require(script.Parent.EnemyRigs)
 local Navigator = require(script.Parent.Navigator)
+local Chill = require(script.Parent.Parent.Combat.Chill)
 
 type EnemyDef = EnemyTypes.EnemyDef
 type EnemyKind = EnemyTypes.EnemyKind
@@ -168,6 +169,7 @@ end
 -- Heads for `goal` (a floor point) at `speed`. Floaters set a move point the
 -- behaviour's heartbeat follows; walkers use Humanoid:MoveTo.
 function Enemy.moveTo(enemy: Enemy, goal: Vector3, speed: number, now: number)
+	speed *= Chill.factor(enemy.Model) -- Frost Lance
 	local point = Navigator.nextPoint(enemy.Nav, Enemy.feet(enemy), goal, now)
 	if enemy.Def.Move.HoverHeight then
 		enemy.Data.MovePoint = point
