@@ -26,6 +26,7 @@ local LootTypes = require(Shared.LootTypes)
 local RuinTypes = require(Shared.RuinTypes)
 local Types = require(Shared.Types)
 local SeededRandom = require(Shared.SeededRandom)
+local Theme = require(Shared.UI.Theme)
 local EnemiesConfig = require(Shared.Config.Enemies)
 local Noticing = require(Shared.Enemies.Noticing)
 local StateMachine = require(Shared.Enemies.EnemyStateMachine)
@@ -248,7 +249,7 @@ local function bubble(enemy: Enemy, text: string, color: Color3, duration: numbe
 	label.TextColor3 = color
 	label.TextStrokeTransparency = 0
 	label.TextScaled = true
-	label.Font = Enum.Font.GothamBlack
+	label.FontFace = Theme.Fonts.Title
 	label.Parent = gui
 	gui.Parent = adornee
 	task.delay(duration, function()

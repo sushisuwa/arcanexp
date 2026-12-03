@@ -21,6 +21,7 @@ local DeathConfig = require(ReplicatedStorage.Shared.Config.Death)
 local LootTypes = require(ReplicatedStorage.Shared.LootTypes)
 local ItemsConfig = require(ReplicatedStorage.Shared.Config.Items)
 local RelicsConfig = require(ReplicatedStorage.Shared.Config.Relics)
+local Theme = require(ReplicatedStorage.Shared.UI.Theme)
 
 type BagItem = LootTypes.BagItem
 
@@ -210,7 +211,7 @@ function BodyModel.nameplate(adornee: BasePart, name: string): BillboardGui
 	title.Name = "Title"
 	title.BackgroundTransparency = 1
 	title.Size = UDim2.new(1, 0, 0.6, 0)
-	title.Font = Enum.Font.Fantasy
+	title.FontFace = Theme.Fonts.Title
 	title.TextScaled = true
 	title.TextColor3 = Color3.fromRGB(235, 225, 245)
 	title.TextStrokeTransparency = 0.3
@@ -221,7 +222,7 @@ function BodyModel.nameplate(adornee: BasePart, name: string): BillboardGui
 	sub.BackgroundTransparency = 1
 	sub.Position = UDim2.fromScale(0, 0.6)
 	sub.Size = UDim2.new(1, 0, 0.4, 0)
-	sub.Font = Enum.Font.GothamBold
+	sub.FontFace = Theme.Fonts.Bold
 	sub.TextScaled = true
 	sub.TextColor3 = Color3.fromRGB(200, 120, 120)
 	sub.TextStrokeTransparency = 0.4

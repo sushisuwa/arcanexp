@@ -26,6 +26,8 @@ local ItemInfo = require(Shared.Tower.ItemInfo)
 local ExtractionConfig = require(Shared.Config.Extraction)
 local MatchConfig = require(Shared.Config.Match)
 local RoundRules = require(Shared.Match.RoundRules)
+local Theme = require(Shared.UI.Theme)
+local Ornament = require(Shared.UI.Ornament)
 
 type RaiderResult = MatchTypes.RaiderResult
 type BagItem = LootTypes.BagItem
@@ -33,14 +35,13 @@ type BagItem = LootTypes.BagItem
 local player = Players.LocalPlayer
 
 local COLORS = {
-	Panel = Color3.fromRGB(18, 16, 26),
-	Edge = Color3.fromRGB(96, 84, 130),
-	Text = Color3.fromRGB(235, 230, 245),
-	Dim = Color3.fromRGB(165, 158, 186),
+	Panel = Theme.Colors.Panel,
+	Text = Theme.Colors.Text,
+	Dim = Theme.Colors.Dim,
 	Extracted = Color3.fromRGB(130, 245, 180),
 	Died = Color3.fromRGB(255, 96, 86),
 	Collapse = Color3.fromRGB(255, 140, 70),
-	Gold = Color3.fromRGB(240, 210, 130),
+	Gold = Theme.Colors.Title,
 	Arcane = Color3.fromRGB(190, 150, 255),
 }
 
@@ -80,12 +81,12 @@ local function itemText(item: BagItem): (string, Color3)
 	return name, ItemInfo.color(item)
 end
 
-local function text(parent: Instance, name: string, value: string, size: number, color: Color3, height: number, font: Enum.Font?): TextLabel
+local function text(parent: Instance, name: string, value: string, size: number, color: Color3, height: number, font: Font?): TextLabel
 	local l = Instance.new("TextLabel")
 	l.Name = name
 	l.Size = UDim2.new(1, 0, 0, height)
 	l.BackgroundTransparency = 1
-	l.Font = font or Enum.Font.GothamBold
+	l.FontFace = font or Theme.Fonts.Bold
 	l.TextSize = size
 	l.TextColor3 = color
 	l.TextWrapped = true
@@ -100,16 +101,8 @@ local function panelFrame(name: string, parent: Instance, maxWidth: number): Fra
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	frame.Position = UDim2.fromScale(0.5, 0.45)
 	frame.Size = UDim2.new(0.92, 0, 0, 0)
-	frame.AutomaticSize = Enum.AutomaticSize.Y
 	frame.BackgroundColor3 = COLORS.Panel
-	frame.BackgroundTransparency = 0.08
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 10)
-	corner.Parent = frame
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = COLORS.Edge
-	stroke.Thickness = 2
-	stroke.Parent = frame
+	frame.BackgroundTransparency = 0.03
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(maxWidth, math.huge)
 	limit.Parent = frame
@@ -124,6 +117,12 @@ local function panelFrame(name: string, parent: Instance, maxWidth: number): Fra
 	list.Padding = UDim.new(0, 4)
 	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	list.Parent = frame
+	-- Sized from the list rather than AutomaticSize, which also counted the border
+	-- overlay and left a tall empty strip under the rows.
+	list:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+		frame.Size = UDim2.new(0.92, 0, 0, list.AbsoluteContentSize.Y + 28)
+	end)
+	Ornament.panel(frame)
 	frame.Parent = parent
 	return frame
 end
@@ -165,7 +164,8 @@ local function onRaidResult(payload: MatchTypes.RaidResultPayload)
 		then "EXTRACTED"
 		elseif result.Outcome == "LostInCollapse" then "LOST IN THE COLLAPSE"
 		else "YOU DIED"
-	order(text(frame, "Headline", headline, 26, outcomeColor(result.Outcome), 32, Enum.Font.Fantasy), 1)
+	order(text(frame, "Headline", headline, 28, outcomeColor(result.Outcome), 34, Theme.Fonts.Title), 0)
+	order(Ornament.divider(frame), 1)
 
 	local how: string
 	if result.Outcome == "Extracted" then
@@ -175,7 +175,7 @@ local function onRaidResult(payload: MatchTypes.RaidResultPayload)
 	else
 		how = `At {formatTime(result.RaidTime)} of the raid`
 	end
-	order(text(frame, "How", how, 14, COLORS.Dim, 18, Enum.Font.Gotham), 2)
+	order(text(frame, "How", how, 14, COLORS.Dim, 18, Theme.Fonts.Body), 2)
 
 	local header = if result.Outcome == "Extracted"
 		then (if #result.Items > 0 then "Sent to your stash" else "You carried nothing out")
@@ -183,15 +183,15 @@ local function onRaidResult(payload: MatchTypes.RaidResultPayload)
 	order(text(frame, "ItemsHeader", header, 15, COLORS.Gold, 22), 3)
 	for i, item in result.Items do
 		local name, color = itemText(item)
-		order(text(frame, `Item{i}`, name, 14, color, 18, Enum.Font.GothamMedium), 3 + i)
+		order(text(frame, `Item{i}`, name, 14, color, 18, Theme.Fonts.Bold), 3 + i)
 	end
 	if result.Resonance > 0 then
-		order(text(frame, "Resonance", `Resonance carried: {result.Resonance}`, 13, COLORS.Arcane, 18, Enum.Font.Gotham), 20)
+		order(text(frame, "Resonance", `Resonance carried: {result.Resonance}`, 13, COLORS.Arcane, 18, Theme.Fonts.Body), 20)
 	end
 	if result.Outcome == "Extracted" then
-		order(text(frame, "Stash", `Stash: {payload.StashCount} item stack(s)`, 13, COLORS.Dim, 18, Enum.Font.Gotham), 21)
+		order(text(frame, "Stash", `Stash: {payload.StashCount} item stack(s)`, 13, COLORS.Dim, 18, Theme.Fonts.Body), 21)
 	end
-	order(text(frame, "Back", "Back in the Tower. The next raid opens after this one ends.", 12, COLORS.Dim, 30, Enum.Font.Gotham), 22)
+	order(text(frame, "Back", "Back in the Tower. The next raid opens after this one ends.", 12, COLORS.Dim, 30, Theme.Fonts.Body), 22)
 	card = frame
 	personalEndsAt = os.clock() + MatchConfig.PersonalResultTime
 	showFor(frame, MatchConfig.PersonalResultTime)
@@ -205,20 +205,21 @@ local function showRoundResults(payload: MatchTypes.RoundResultsPayload, seconds
 		return
 	end
 	local frame = panelFrame("RoundResults", screen, 420)
-	order(text(frame, "Headline", `RAID {payload.Round} RESULTS`, 22, COLORS.Gold, 28, Enum.Font.Fantasy), 1)
-	order(text(frame, "Sub", `Ruin {payload.Seed} · lasted {formatTime(payload.Duration)}`, 12, COLORS.Dim, 16, Enum.Font.Gotham), 2)
+	order(text(frame, "Headline", `Raid {payload.Round} Results`, 26, COLORS.Gold, 32, Theme.Fonts.Title), 0)
+	order(Ornament.divider(frame), 1)
+	order(text(frame, "Sub", `Ruin {payload.Seed} · lasted {formatTime(payload.Duration)}`, 12, COLORS.Dim, 16, Theme.Fonts.Body), 2)
 	for i, result in payload.Raiders do
 		local row = Instance.new("Frame")
 		row.Name = `Row{i}`
-		row.Size = UDim2.new(1, 0, 0, 34)
-		row.BackgroundColor3 = if result.UserId == player.UserId then Color3.fromRGB(44, 38, 64) else Color3.fromRGB(30, 27, 40)
+		row.Size = UDim2.new(1, 0, 0, 38)
+		row.BackgroundColor3 = if result.UserId == player.UserId
+			then Theme.Colors.Inset:Lerp(Theme.Colors.Accent, 0.18)
+			else Theme.Colors.Inset
 		row.BorderSizePixel = 0
-		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 6)
-		corner.Parent = row
+		Ornament.panel(row, { Small = true, Corners = false })
 		local name = text(row, "Name", result.Name, 14, COLORS.Text, 18)
 		name.TextXAlignment = Enum.TextXAlignment.Left
-		name.Position = UDim2.fromOffset(8, 1)
+		name.Position = UDim2.fromOffset(8, 3)
 		name.Size = UDim2.new(1, -16, 0, 18)
 		local detail = RoundRules.describeOutcome(result.Outcome)
 		if result.Outcome == "Extracted" then
@@ -226,14 +227,14 @@ local function showRoundResults(payload: MatchTypes.RoundResultsPayload, seconds
 			detail ..= ` · {if def then def.DisplayName else "portal"} · {#result.Items} item stack(s)`
 		end
 		detail ..= ` · {formatTime(result.RaidTime)}`
-		local sub = text(row, "Outcome", detail, 12, outcomeColor(result.Outcome), 14, Enum.Font.Gotham)
+		local sub = text(row, "Outcome", detail, 12, outcomeColor(result.Outcome), 14, Theme.Fonts.Body)
 		sub.TextXAlignment = Enum.TextXAlignment.Left
-		sub.Position = UDim2.fromOffset(8, 18)
+		sub.Position = UDim2.fromOffset(8, 20)
 		sub.Size = UDim2.new(1, -16, 0, 14)
 		row.LayoutOrder = 10 + i
 		row.Parent = frame
 	end
-	order(text(frame, "Next", "Back to the Tower soon", 12, COLORS.Dim, 18, Enum.Font.Gotham), 100)
+	order(text(frame, "Next", "Back to the Tower soon", 12, COLORS.Dim, 18, Theme.Fonts.Body), 100)
 	card = frame
 	showFor(frame, seconds)
 end
@@ -261,7 +262,10 @@ local function updateBanner(state: Instance)
 	if not (frame and titleLabel and sub) then
 		return
 	end
-	if player:GetAttribute("InRaid") == true then
+	local towerUI = player.PlayerGui:FindFirstChild("TowerUI")
+	local towerPanel = towerUI and towerUI:FindFirstChild("TowerPanel")
+	local stationOpen = towerPanel ~= nil and towerPanel:IsA("GuiObject") and towerPanel.Visible
+	if player:GetAttribute("InRaid") == true or stationOpen or card ~= nil then
 		frame.Visible = false
 		return
 	end
@@ -304,20 +308,18 @@ function MatchController.Init(_self: any)
 	frame.Name = "Banner"
 	frame.AnchorPoint = Vector2.new(0.5, 0)
 	frame.Position = UDim2.new(0.5, 0, 0, 44)
-	frame.Size = UDim2.new(0.92, 0, 0, 52)
+	frame.Size = UDim2.new(0.92, 0, 0, 58)
 	frame.BackgroundColor3 = COLORS.Panel
-	frame.BackgroundTransparency = 0.25
+	frame.BackgroundTransparency = 0.12
 	frame.Visible = false
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 8)
-	corner.Parent = frame
 	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(420, 52)
+	limit.MaxSize = Vector2.new(420, 58)
 	limit.Parent = frame
-	local t = text(frame, "Title", "", 20, COLORS.Text, 26)
-	t.Position = UDim2.fromOffset(0, 4)
-	local s = text(frame, "Sub", "", 12, COLORS.Dim, 16, Enum.Font.Gotham)
-	s.Position = UDim2.fromOffset(0, 30)
+	Ornament.panel(frame)
+	local t = text(frame, "Title", "", 22, COLORS.Text, 28, Theme.Fonts.Title)
+	t.Position = UDim2.fromOffset(0, 6)
+	local s = text(frame, "Sub", "", 12, COLORS.Dim, 16, Theme.Fonts.Body)
+	s.Position = UDim2.fromOffset(0, 34)
 	frame.Parent = screen
 	banner, bannerTitle, bannerSub = frame, t, s
 

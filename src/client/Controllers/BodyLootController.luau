@@ -17,6 +17,8 @@ local Net = require(Shared.Net)
 local LootTypes = require(Shared.LootTypes)
 local DeathTypes = require(Shared.DeathTypes)
 local ItemInfo = require(Shared.Tower.ItemInfo)
+local Theme = require(Shared.UI.Theme)
+local Ornament = require(Shared.UI.Ornament)
 local BagController = require(script.Parent.BagController)
 local CameraController = require(script.Parent.CameraController)
 local InputController = require(script.Parent.InputController)
@@ -30,13 +32,12 @@ local BodyLootController = {
 }
 
 local COLORS = {
-	Panel = Color3.fromRGB(18, 16, 26),
-	Row = Color3.fromRGB(34, 30, 46),
-	Edge = Color3.fromRGB(110, 80, 60),
-	Text = Color3.fromRGB(235, 230, 245),
-	Dim = Color3.fromRGB(160, 154, 180),
-	Button = Color3.fromRGB(70, 60, 110),
-	Take = Color3.fromRGB(70, 110, 70),
+	Panel = Theme.Colors.Panel,
+	Row = Theme.Colors.Inset,
+	Text = Theme.Colors.Text,
+	Dim = Theme.Colors.Dim,
+	Button = Theme.Colors.Button,
+	Take = Color3.fromRGB(60, 100, 60),
 }
 
 local ROW_HEIGHT = 34
@@ -54,10 +55,10 @@ local function corner(parent: Instance, radius: number)
 	c.Parent = parent
 end
 
-local function text(parent: Instance, value: string, size: number, font: Enum.Font?): TextLabel
+local function text(parent: Instance, value: string, size: number, font: Font?): TextLabel
 	local l = Instance.new("TextLabel")
 	l.BackgroundTransparency = 1
-	l.Font = font or Enum.Font.GothamBold
+	l.FontFace = font or Theme.Fonts.Bold
 	l.TextColor3 = COLORS.Text
 	l.TextSize = size
 	l.Text = value
@@ -71,13 +72,11 @@ local function button(parent: Instance, value: string, color: Color3?): TextButt
 	local b = Instance.new("TextButton")
 	b.Name = `{string.gsub(value, " ", "")}Button`
 	b.AutoButtonColor = true
-	b.BackgroundColor3 = color or COLORS.Button
-	b.Font = Enum.Font.GothamBold
-	b.TextColor3 = COLORS.Text
 	b.TextSize = 13
 	b.Text = value
 	b.Parent = parent
-	corner(b, 6)
+	Ornament.button(b)
+	b.BackgroundColor3 = color or COLORS.Button
 	return b
 end
 
@@ -118,7 +117,7 @@ local function render()
 		row.Size = UDim2.new(1, -6, 0, ROW_HEIGHT)
 		row.BackgroundColor3 = COLORS.Row
 		row.Parent = list
-		corner(row, 6)
+		Ornament.panel(row, { Small = true, Corners = false })
 		local swatch = Instance.new("Frame")
 		swatch.Name = "Swatch"
 		swatch.Position = UDim2.fromOffset(8, 10)
@@ -132,7 +131,7 @@ local function render()
 		name.Size = UDim2.new(1, -110, 1, 0)
 		name.TextTruncate = Enum.TextTruncate.AtEnd
 		local extra = if item.Count > 1 then `x{item.Count}` elseif item.Kind == "SpellPage" and item.Charges then `{item.Charges} ch` else ""
-		local count = text(row, extra, 12, Enum.Font.Gotham)
+		local count = text(row, extra, 12, Theme.Fonts.Body)
 		count.Name = "Count"
 		count.TextColor3 = COLORS.Dim
 		count.TextXAlignment = Enum.TextXAlignment.Right
@@ -148,7 +147,7 @@ local function render()
 			end
 		end)
 	end
-	list.CanvasSize = UDim2.fromOffset(0, #items * (ROW_HEIGHT + 4))
+	list.CanvasSize = UDim2.fromOffset(0, #items * (ROW_HEIGHT + 4) + 3)
 end
 
 local function onBodyLoot(payload: DeathTypes.BodyLootPayload)
@@ -163,7 +162,7 @@ local function onBodyLoot(payload: DeathTypes.BodyLootPayload)
 	end
 	openBodyId = payload.BodyId
 	items = payload.Items or {}
-	title.Text = string.upper(payload.Title or "Loot bag")
+	title.Text = payload.Title or "Loot bag"
 	render()
 	setOpen(true)
 end
@@ -175,39 +174,43 @@ local function build(gui: ScreenGui)
 	panel.Position = UDim2.fromScale(0.5, 0.45)
 	panel.Size = UDim2.new(1, -16, 0, 300)
 	panel.BackgroundColor3 = COLORS.Panel
-	panel.BackgroundTransparency = 0.08
+	panel.BackgroundTransparency = 0.03
 	panel.Visible = false
 	panel.Parent = gui
-	corner(panel, 10)
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(420, 300)
 	limit.Parent = panel
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = COLORS.Edge
-	stroke.Thickness = 2
-	stroke.Parent = panel
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0, 12)
 	pad.PaddingRight = UDim.new(0, 12)
 	pad.PaddingTop = UDim.new(0, 10)
 	pad.PaddingBottom = UDim.new(0, 10)
 	pad.Parent = panel
+	Ornament.panel(panel)
 
-	title = text(panel, "", 16)
+	title = text(panel, "", 20)
 	title.Name = "Title"
-	local hint = text(panel, "Take what fits in your bag", 11, Enum.Font.Gotham)
-	hint.Position = UDim2.fromOffset(0, 22)
+	Ornament.title(title)
+	local rule = Ornament.divider(panel)
+	rule.Position = UDim2.fromOffset(0, 22)
+	local hint = text(panel, "Take what fits in your bag", 11, Theme.Fonts.Body)
+	hint.Position = UDim2.fromOffset(0, 34)
 	hint.TextColor3 = COLORS.Dim
 
 	list = Instance.new("ScrollingFrame")
 	list.Name = "Items"
-	list.Position = UDim2.fromOffset(0, 44)
-	list.Size = UDim2.new(1, 0, 1, -86)
+	list.Position = UDim2.fromOffset(0, 54)
+	list.Size = UDim2.new(1, 0, 1, -96)
 	list.BackgroundTransparency = 1
 	list.BorderSizePixel = 0
 	list.ScrollBarThickness = 4
 	list.CanvasSize = UDim2.new()
 	list.Parent = panel
+	-- Room for the rows' outer edges, which the ScrollingFrame would clip.
+	local listPad = Instance.new("UIPadding")
+	listPad.PaddingTop = UDim.new(0, 3)
+	listPad.PaddingLeft = UDim.new(0, 3)
+	listPad.Parent = list
 	local layout = Instance.new("UIListLayout")
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Padding = UDim.new(0, 4)

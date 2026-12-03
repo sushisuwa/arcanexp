@@ -22,11 +22,13 @@ local RuinTypes = require(ReplicatedStorage.Shared.RuinTypes)
 local RaidConfig = require(ReplicatedStorage.Shared.Config.Raid)
 local RuinGrid = require(ReplicatedStorage.Shared.Ruin.RuinGrid)
 local UnravelingSchedule = require(ReplicatedStorage.Shared.Ruin.UnravelingSchedule)
+local Theme = require(ReplicatedStorage.Shared.UI.Theme)
+local Ornament = require(ReplicatedStorage.Shared.UI.Ornament)
 
 type Schedule = RuinTypes.UnravelingSchedule
 
 local DANGER_COLOR = Color3.fromRGB(255, 70, 60)
-local CALM_COLOR = Color3.fromRGB(235, 225, 255)
+local CALM_COLOR = Theme.Colors.Title
 
 local UnravelingController = {
 	Priority = 50,
@@ -51,7 +53,7 @@ local function makeLabel(name: string, y: number, height: number, textSize: numb
 	label.Position = UDim2.new(0.5, 0, 0, y)
 	label.Size = UDim2.new(0, 420, 0, height)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.GothamBold
+	label.FontFace = Theme.Fonts.Bold
 	label.TextSize = textSize
 	label.TextColor3 = CALM_COLOR
 	label.TextStrokeTransparency = 0.4
@@ -120,8 +122,20 @@ function UnravelingController.Init(_self: any)
 	stroke.Parent = edge
 	edge.Parent = screen
 
-	timerLabel = makeLabel("Timer", 44, 40, 34, screen)
-	statusLabel = makeLabel("Status", 86, 24, 18, screen)
+	-- The raid clock sits on a small framed plaque.
+	local plaque = Instance.new("Frame")
+	plaque.Name = "TimerPlaque"
+	plaque.AnchorPoint = Vector2.new(0.5, 0)
+	plaque.Position = UDim2.new(0.5, 0, 0, 42)
+	plaque.Size = UDim2.fromOffset(128, 44)
+	plaque.BackgroundColor3 = Theme.Colors.Panel
+	plaque.BackgroundTransparency = 0.12
+	plaque.Parent = screen
+	Ornament.panel(plaque, { Small = true })
+	timerLabel = makeLabel("Timer", 44, 40, 30, screen)
+	timerLabel.FontFace = Theme.Fonts.Title
+	timerLabel.ZIndex = 2
+	statusLabel = makeLabel("Status", 90, 24, 16, screen)
 	vignette = edge
 	screen.Parent = playerGui
 	gui = screen

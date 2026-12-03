@@ -22,15 +22,16 @@ local Net = require(Shared.Net)
 local MatchTypes = require(Shared.MatchTypes)
 local ExtractionConfig = require(Shared.Config.Extraction)
 local ChannelRules = require(Shared.Extraction.ChannelRules)
+local Theme = require(Shared.UI.Theme)
+local Ornament = require(Shared.UI.Ornament)
 
 local player = Players.LocalPlayer
 
 local BEAM_TAG = "ExtractionBeam"
 local COLORS = {
-	Panel = Color3.fromRGB(18, 16, 26),
-	Edge = Color3.fromRGB(80, 72, 106),
-	Text = Color3.fromRGB(235, 230, 245),
-	Dim = Color3.fromRGB(170, 164, 190),
+	Panel = Theme.Colors.Panel,
+	Text = Theme.Colors.Text,
+	Dim = Theme.Colors.Dim,
 	Fail = Color3.fromRGB(255, 90, 80),
 	Good = Color3.fromRGB(140, 255, 190),
 }
@@ -53,7 +54,7 @@ local function label(name: string, parent: Instance, size: UDim2, position: UDim
 	l.Size = size
 	l.Position = position
 	l.BackgroundTransparency = 1
-	l.Font = Enum.Font.GothamBold
+	l.FontFace = Theme.Fonts.Bold
 	l.TextSize = textSize
 	l.TextColor3 = color
 	l.TextStrokeTransparency = 0.5
@@ -123,38 +124,36 @@ function ExtractionController.Init(_self: any)
 	frame.Name = "Channel"
 	frame.AnchorPoint = Vector2.new(0.5, 0)
 	frame.Position = UDim2.new(0.5, 0, 0.5, 54)
-	frame.Size = UDim2.new(0.8, 0, 0, 58)
+	frame.Size = UDim2.new(0.8, 0, 0, 64)
 	frame.BackgroundColor3 = COLORS.Panel
-	frame.BackgroundTransparency = 0.2
+	frame.BackgroundTransparency = 0.08
 	frame.Visible = false
-	local corner = Instance.new("UICorner")
-	corner.CornerRadius = UDim.new(0, 8)
-	corner.Parent = frame
-	local stroke = Instance.new("UIStroke")
-	stroke.Color = COLORS.Edge
-	stroke.Thickness = 1.5
-	stroke.Parent = frame
 	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(320, 58)
+	limit.MaxSize = Vector2.new(320, 64)
 	limit.Parent = frame
+	Ornament.panel(frame)
 	frame.Parent = screen
 
-	title = label("Title", frame, UDim2.new(1, -16, 0, 20), UDim2.fromOffset(8, 5), 16, COLORS.Text)
-	hint = label("Hint", frame, UDim2.new(1, -16, 0, 14), UDim2.fromOffset(8, 24), 12, COLORS.Dim)
+	title = label("Title", frame, UDim2.new(1, -16, 0, 20), UDim2.fromOffset(8, 7), 18, Theme.Colors.Title)
+	title.FontFace = Theme.Fonts.Title
+	hint = label("Hint", frame, UDim2.new(1, -16, 0, 14), UDim2.fromOffset(8, 27), 11, COLORS.Dim)
+	hint.FontFace = Theme.Fonts.Body
 	hint.Text = "Stand still. Casting or moving breaks it."
 	local track = Instance.new("Frame")
 	track.Name = "Track"
-	track.Position = UDim2.new(0, 8, 1, -14)
-	track.Size = UDim2.new(1, -16, 0, 8)
-	track.BackgroundColor3 = Color3.fromRGB(40, 36, 56)
+	track.Position = UDim2.new(0, 18, 1, -17)
+	track.Size = UDim2.new(1, -36, 0, 8)
+	track.BackgroundColor3 = Theme.Colors.Edge
 	track.BorderSizePixel = 0
 	track.Parent = frame
+	Ornament.bar(track)
 	local bar = Instance.new("Frame")
 	bar.Name = "Fill"
 	bar.Size = UDim2.fromScale(0, 1)
 	bar.BorderSizePixel = 0
 	bar.BackgroundColor3 = Color3.new(1, 1, 1)
 	bar.Parent = track
+	Ornament.fill(bar)
 	fill = bar
 	panel = frame
 

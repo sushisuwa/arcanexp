@@ -14,6 +14,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local MatchConfig = require(ReplicatedStorage.Shared.Config.Match)
+local Theme = require(ReplicatedStorage.Shared.UI.Theme)
 
 export type BuiltLobby = {
 	model: Model,
@@ -95,7 +96,7 @@ local function sign(parent: BasePart, text: string): TextLabel
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.Fantasy
+	label.FontFace = Theme.Fonts.Title
 	label.TextScaled = true
 	label.TextColor3 = Color3.fromRGB(235, 215, 255)
 	label.TextStrokeColor3 = Color3.fromRGB(40, 10, 70)
