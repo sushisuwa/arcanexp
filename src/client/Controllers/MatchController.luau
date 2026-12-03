@@ -53,6 +53,8 @@ local bannerTitle: TextLabel? = nil
 local bannerSub: TextLabel? = nil
 local banner: Frame? = nil
 local card: Frame? = nil
+local personalEndsAt = 0
+local MAX_ROUND_RESULTS_DELAY = 5 -- seconds the round results wait behind your own card
 local cardToken = 0
 
 local function formatTime(seconds: number): string
@@ -201,14 +203,12 @@ local function onRaidResult(payload: MatchTypes.RaidResultPayload)
 	end
 	order(text(frame, "Back", "Back in the Tower. The next raid opens after this one ends.", 12, COLORS.Dim, 30, Enum.Font.Gotham), 22)
 	card = frame
+	personalEndsAt = os.clock() + MatchConfig.PersonalResultTime
 	showFor(frame, MatchConfig.PersonalResultTime)
 end
 
 -- Everyone's runs, at the end of the round.
-local function onRoundResults(payload: MatchTypes.RoundResultsPayload)
-	if type(payload) ~= "table" or type(payload.Raiders) ~= "table" then
-		return
-	end
+local function showRoundResults(payload: MatchTypes.RoundResultsPayload, seconds: number)
 	closeCard()
 	local screen = player.PlayerGui:FindFirstChild("MatchHUD")
 	if not screen then
@@ -245,7 +245,25 @@ local function onRoundResults(payload: MatchTypes.RoundResultsPayload)
 	end
 	order(text(frame, "Next", "Back to the Tower soon", 12, COLORS.Dim, 18, Enum.Font.Gotham), 100)
 	card = frame
-	showFor(frame, payload.ShowFor)
+	showFor(frame, seconds)
+end
+
+local function onRoundResults(payload: MatchTypes.RoundResultsPayload)
+	if type(payload) ~= "table" or type(payload.Raiders) ~= "table" then
+		return
+	end
+	-- The last wizard out ends the round at once; let them read their own card first.
+	local wait = math.min(personalEndsAt - os.clock(), MAX_ROUND_RESULTS_DELAY)
+	if card and card.Name == "ResultCard" and wait > 0 then
+		local token = cardToken
+		task.delay(wait, function()
+			if cardToken == token then
+				showRoundResults(payload, math.max(payload.ShowFor - wait, 3))
+			end
+		end)
+	else
+		showRoundResults(payload, payload.ShowFor)
+	end
 end
 
 local function updateBanner(state: Instance)
