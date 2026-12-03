@@ -26,7 +26,7 @@ Visuals.ProjectileStyles = {
 } :: { [string]: ProjectileStyle }
 
 Visuals.Spells = {
-	TrailLifetime = { Arcane = 0.18, Fire = 0.3 },
+	TrailLifetime = { Arcane = 0.18 },
 	LightRangePerStud = 7, -- projectile PointLight range per stud of ball size
 	ImpactSparks = 14,
 	Explosion = {
@@ -41,12 +41,28 @@ Visuals.Spells = {
 	FireOuter = Color3.fromRGB(255, 120, 30),
 	FireDeep = Color3.fromRGB(150, 30, 10),
 	Smoke = Color3.fromRGB(40, 36, 38),
+	-- Fireball in flight: real-looking flames instead of a glowing ball.
+	Flames = {
+		HeartScale = 0.25, -- white-hot centre, as a fraction of the spell size
+		HeartTransparency = 0.6, -- mostly hidden by the flames (a solid core read as an orb)
+		HeadRate = 160, -- flame particles per second around the head
+		TongueRate = 260, -- flames peeling off behind it per second
+		TongueLifetime = 0.5,
+		Rise = 7, -- studs/s^2 the trailing flames curl upward
+		Stretch = -0.6, -- ParticleEmitter Squash: negative makes flames tall and thin
+		FireObject = true, -- also add Roblox's built-in Fire
+		FireObjectHeat = 6,
+		FlickerSpeed = 9,
+	},
 }
 
 -- Staff and robe added to every character on every client (cosmetic only).
 Visuals.Gear = {
 	Enabled = true,
 	StaffLength = 5.6,
+	-- How the staff sits in the hand, degrees {X, Y, Z}. WizardAnimController uses it
+	-- too, to point the staff at the target.
+	StaffTilt = { -25, 0, -20 },
 	StaffWood = Color3.fromRGB(86, 56, 36),
 	Brass = Color3.fromRGB(205, 160, 70),
 	GripWrap = Color3.fromRGB(110, 30, 40),
@@ -86,11 +102,25 @@ Visuals.Rooms = {
 	BrazierBrightness = 1.8,
 	-- Extra dressing per template id (studs from room centre, like Config/Rooms props).
 	-- Keep these off doorways (the x = 0 and z = 0 lanes) and loot/enemy spots.
+	-- Library shelves: rows of book spines on the face toward the room.
+	Bookshelf = {
+		Rows = 4,
+		BookWidth = { 0.45, 0.9 },
+		GapChance = 0.08,
+		LeanChance = 0.12,
+	},
 	Templates = {
 		Chamber_Pillars = {
 			Braziers = { { 17, 17 }, { -17, -17 } },
 			RuneCircle = 7, -- radius
 			Candles = { { 18, -18 }, { -18, 18 } },
+		},
+		Vault_Pedestals = {
+			Braziers = { { 17, 17 }, { -17, -17 } },
+			Candles = { { -17, 17 } },
+		},
+		Waystone_Circle = {
+			RuneCircle = 9,
 		},
 	} :: { [string]: { Braziers: { { number } }?, RuneCircle: number?, Candles: { { number } }? } },
 }
@@ -127,6 +157,88 @@ Visuals.RuinLighting = {
 	FadeSeconds = 1.2,
 	-- The camera counts as "in the ruin" below this height above the ruin floor.
 	CeilingMargin = 30,
+}
+
+-- Code-driven wizard animation (client, WizardAnimController). Poses are joint
+-- rotations in degrees {pitch X, yaw Y, roll Z} layered on top of Roblox's own
+-- walk/idle animations, so no animation assets need uploading.
+-- Signs (R15): +X on a shoulder raises the arm forward, +X on Waist leans back,
+-- +Y on Waist turns the right shoulder forward. Big multi-axis shoulder poses (Coil,
+-- Sling) were solved for hand and crystal positions in Studio, not hand-picked.
+-- R6 rigs only get the shoulder pitch.
+export type JointAngles = { number }
+export type Pose = { [string]: JointAngles }
+-- Aim = true points the staff along the cast's aim direction: the shoulder is solved
+-- each frame, with the elbow and wrist from Animations.AimGrip.
+export type PoseStep = { Pose: string, Delay: number, In: number, Hold: number, Out: number, Aim: boolean? }
+Visuals.Animations = {
+	Enabled = true,
+	-- Always on: the elbow bent a little to carry the staff. The wrist tips the staff
+	-- forward a little more than the elbow lifts it, so the crystal stays below the
+	-- crosshair (a bigger bend lifts it right onto it; checked in Studio).
+	Hold = { RElbow = { 16, 0, 0 }, RWrist = { -26, 0, 0 } } :: Pose,
+	Poses = {
+		Thrust = { -- Arcane Bolt: jab the staff at the target (the arm is aimed, see AimGrip)
+			RShoulder = { 80, 0, -10 },
+			RElbow = { 5, 0, 0 },
+			RWrist = { -45, 0, 0 },
+			Waist = { -4, 18, 0 },
+			Neck = { 0, -12, 0 },
+		},
+		Coil = { -- Fireball, part 1: staff brought across to the left shoulder, body turned
+			RShoulder = { 160, 80, -80 },
+			RElbow = { 50, 0, 0 },
+			RWrist = { -90, 0, -20 },
+			LShoulder = { -20, 0, -10 },
+			Waist = { 2, 32, 0 },
+			Neck = { 0, -24, 0 },
+		},
+		Sling = { -- Fireball, part 2: wide backhand sweep out to the right, slinging the fire
+			RShoulder = { 140, 120, -80 },
+			RElbow = { 0, 0, 0 },
+			RWrist = { -90, 0, -40 },
+			LShoulder = { 25, 0, -25 },
+			Waist = { -4, -28, 0 },
+			Neck = { 4, 18, 0 },
+		},
+		Dash = { -- Blink: lean into the jump, arms swept back
+			RShoulder = { -40, 0, 8 },
+			LShoulder = { -40, 0, -8 },
+			Waist = { -22, 0, 0 },
+			Neck = { 14, 0, 0 },
+		},
+		Guard = { -- Ward: staff and free hand raised in front
+			RShoulder = { 120, 0, -25 },
+			RElbow = { 30, 0, 0 },
+			RWrist = { -40, 0, 0 },
+			LShoulder = { 110, 0, 25 },
+			LElbow = { 40, 0, 0 },
+			Waist = { 6, 0, 0 },
+			Neck = { 8, 0, 0 },
+		},
+		Flinch = { -- taking damage
+			RShoulder = { -15, 0, 6 },
+			LShoulder = { -15, 0, -6 },
+			Waist = { 12, 0, 0 },
+			Neck = { -10, 0, 0 },
+		},
+	} :: { [string]: Pose },
+	-- Which poses each spell plays, and when (seconds).
+	Casts = {
+		ArcaneBolt = { { Pose = "Thrust", Aim = true, Delay = 0, In = 0.06, Hold = 0.14, Out = 0.25 } },
+		-- A backhand: coil to the left shoulder, then sweep across. The fire leaves as the
+		-- staff passes the front (Config/Spells Fireball.CastDelay), so retime both together.
+		Fireball = {
+			{ Pose = "Coil", Delay = 0, In = 0.22, Hold = 0.1, Out = 0.2 },
+			{ Pose = "Sling", Delay = 0.3, In = 0.16, Hold = 0.15, Out = 0.4 },
+		},
+		Blink = { { Pose = "Dash", Delay = 0, In = 0.05, Hold = 0.12, Out = 0.3 } },
+		Ward = { { Pose = "Guard", Delay = 0, In = 0.12, Hold = 0.45, Out = 0.35 } },
+	} :: { [string]: { PoseStep } },
+	Flinch = { Pose = "Flinch", Delay = 0, In = 0.05, Hold = 0.05, Out = 0.25 } :: PoseStep,
+	-- Elbow and wrist while aiming (Aim = true steps). The wrist cocks the staff so it
+	-- runs out past the fist toward the target with the arm extended.
+	AimGrip = { RElbow = { 0, 0, 0 }, RWrist = { -135, 0, 0 } } :: Pose,
 }
 
 return Visuals

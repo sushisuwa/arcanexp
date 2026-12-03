@@ -93,12 +93,41 @@ local function playLocalEffects(castId: number, spell: SpellDef, aimPoint: Vecto
 		return
 	end
 	if spell.Kind == "Projectile" then
+		local function launch(from: BasePart, announce: boolean)
+			local origin = SpellMath.castOrigin(from.CFrame, SpellsConfig.Casting.CastOffset)
+			local direction = SpellMath.aimDirection(origin, aimPoint, from.CFrame.LookVector)
+			Vfx.predictProjectile(castId, spell, origin, direction, announce)
+		end
+		local delay = spell.CastDelay or 0
+		if delay <= 0 then
+			launch(root, true)
+			return
+		end
+		-- Wind-up (Config/Spells CastDelay): animate now, launch the ball when the
+		-- server will, unless the cast was refused or interrupted meanwhile.
 		local origin = SpellMath.castOrigin(root.CFrame, SpellsConfig.Casting.CastOffset)
-		local direction = SpellMath.aimDirection(origin, aimPoint, root.CFrame.LookVector)
-		Vfx.predictProjectile(castId, spell, origin, direction)
+		Vfx.Cast:Fire(player.UserId, spell.Vfx.Color, spell.Id, SpellMath.aimDirection(origin, aimPoint, root.CFrame.LookVector))
+		task.delay(delay, function()
+			local body = player.Character
+			local humanoid = if body then body:FindFirstChildOfClass("Humanoid") else nil
+			local current = if body then body:FindFirstChild("HumanoidRootPart") else nil
+			if
+				not body
+				or not pending[castId]
+				or body ~= character
+				or not humanoid
+				or humanoid.Health <= 0
+				or body:GetAttribute("Ragdolled") == true
+				or body:GetAttribute("Downed") == true
+				or not (current and current:IsA("BasePart"))
+			then
+				return
+			end
+			launch(current :: BasePart, false)
+		end)
 	elseif spell.Kind == "Blink" then
 		Vfx.blinkDepart(root.Position, spell.Vfx.Color, character)
-		Vfx.Cast:Fire(player.UserId, spell.Vfx.Color)
+		Vfx.Cast:Fire(player.UserId, spell.Vfx.Color, spell.Id)
 	end
 	-- Ward: the server's bubble appears on everyone's screen, nothing to predict.
 end
@@ -147,13 +176,19 @@ local function onSpellEffect(payload: Types.SpellEffectPayload)
 	if spell.Kind == "Blink" and payload.From and payload.To then
 		if not isMine then
 			Vfx.blinkDepart(payload.From, spell.Vfx.Color, Vfx.characterOf(payload.CasterUserId))
-			Vfx.Cast:Fire(payload.CasterUserId, spell.Vfx.Color)
+			Vfx.Cast:Fire(payload.CasterUserId, spell.Vfx.Color, spell.Id)
 		end
 		Vfx.blinkTravel(payload.From, payload.To, spell.Vfx.Color)
 		Vfx.blinkArrive(payload.To, spell.Vfx.Color)
 	elseif spell.Kind == "Ward" and payload.To then
 		Vfx.wardCast(payload.To, spell.Vfx.Color)
-		Vfx.Cast:Fire(payload.CasterUserId, spell.Vfx.Color)
+		Vfx.Cast:Fire(payload.CasterUserId, spell.Vfx.Color, spell.Id)
+	elseif spell.Kind == "Projectile" and payload.To and not isMine then
+		-- Someone else started a wind-up (CastDelay); their ball arrives later.
+		local caster = Vfx.characterOf(payload.CasterUserId)
+		local root = if caster then caster:FindFirstChild("HumanoidRootPart") else nil
+		local aim = if root and root:IsA("BasePart") then payload.To - root.Position else nil
+		Vfx.Cast:Fire(payload.CasterUserId, spell.Vfx.Color, spell.Id, if aim and aim.Magnitude > 1e-3 then aim.Unit else nil)
 	end
 end
 

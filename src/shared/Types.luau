@@ -50,6 +50,10 @@ export type SpellDef = {
 	Kind: SpellKind,
 	ManaCost: number,
 	Cooldown: number, -- seconds
+	-- Projectiles only: seconds between the cast and the launch, so the spell leaves
+	-- the staff when the cast animation releases it. Mana and cooldown are spent at
+	-- the cast; being killed, ragdolled or downed in between cancels the launch.
+	CastDelay: number?,
 	Projectile: ProjectileDef?,
 	Blink: BlinkDef?,
 	Ward: WardDef?,

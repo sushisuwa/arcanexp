@@ -75,6 +75,9 @@ Spells.Definitions = {
 		Kind = "Projectile",
 		ManaCost = 30, -- DOC
 		Cooldown = 4, -- DOC
+		-- Jalen 2026-12-03: launch when the backhand swing passes the front
+		-- (Visuals.Animations.Casts.Fireball), slowing the spell a little.
+		CastDelay = 0.38,
 		Projectile = {
 			Speed = 70, -- GUESS: "slow"
 			MaxRange = 200, -- GUESS

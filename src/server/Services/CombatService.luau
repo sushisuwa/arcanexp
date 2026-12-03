@@ -170,9 +170,36 @@ local function resolveSpell(player: Player, character: Model, root: BasePart, sp
 	}
 
 	if spell.Kind == "Projectile" then
-		local origin = safeCastOrigin(character, root)
-		local direction = SpellMath.aimDirection(origin, aimPoint, root.CFrame.LookVector)
-		Projectiles.spawn(spell, source, origin, direction, castId)
+		local function launch(from: BasePart)
+			local origin = safeCastOrigin(character, from)
+			local direction = SpellMath.aimDirection(origin, aimPoint, from.CFrame.LookVector)
+			Projectiles.spawn(spell, source, origin, direction, castId)
+		end
+		local delay = spell.CastDelay or 0
+		if delay <= 0 then
+			launch(root)
+			return
+		end
+		-- Wind-up: everyone sees the cast animation start now, the spell leaves later.
+		local payload: Types.SpellEffectPayload = { SpellId = spell.Id, CasterUserId = player.UserId, To = aimPoint }
+		spellEffectRemote:FireAllClients(payload)
+		task.delay(delay, function()
+			local interrupted: CastRejectReason? = nil
+			if player.Character ~= character or not getAliveHumanoid(character) then
+				interrupted = "Dead"
+			elseif Ragdoll.isRagdolled(character) then
+				interrupted = "Ragdolled"
+			elseif character:GetAttribute("Downed") == true then
+				interrupted = "Downed"
+			end
+			local current = getRoot(character)
+			if interrupted or not current then
+				-- Mana and cooldown stay spent; tell the caster so it drops its predicted ball.
+				reject(player, castId, interrupted or "Dead")
+				return
+			end
+			launch(current)
+		end)
 	elseif spell.Kind == "Blink" then
 		local blinkDef = spell.Blink
 		if blinkDef then
