@@ -5,8 +5,9 @@ registry = "https://github.com/UpliftGames/wally-index"
 realm = "shared"
 
 [dependencies]
-# Added in later milestones (ProfileStore for persistence, a test runner).
+# A test runner may come later; the specs use tests/ruin/Harness for now.
 
 [server-dependencies]
+ProfileStore = "lm-loleris/profilestore@1.0.3" # player data with session locking (milestone 8)
 
 [dev-dependencies]

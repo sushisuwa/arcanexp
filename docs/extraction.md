@@ -14,7 +14,7 @@ Done when (design doc): a full 12-minute round runs start to finish with wings c
 | `src/server/Services/ExtractionService.luau` | Prompts on exits, channels, beams, portals, bag to stash |
 | `src/server/Services/MatchService.luau` | Lobby -> Queue -> Raid -> Results -> Lobby |
 | `src/server/Extraction/ExitFx.luau` | Beam, portal and extraction flash |
-| `src/server/Extraction/StashStore.luau` | In-memory stash until milestone 8's ProfileStore |
+| `src/server/Extraction/StashStore.luau` | Commits the extracted bag to the saved stash (milestone 8, PlayerData) |
 | `src/server/Match/Lobby.luau` | The Tower hall: spawn pad and the Raid Portal |
 | `src/server/Match/Teleport.luau` | Streaming-safe teleports between the Tower and the ruin |
 | `src/client/Controllers/MatchController.luau` | Tower banner, your result card, round results |
@@ -49,7 +49,7 @@ Everything the doc doesn't pin down is marked `GUESS` in the configs. The notabl
 - **The portal** opens around the channeller, and the 8-stud squad radius is measured from there.
 - **Squads**: every wizard is a solo squad for now (`SquadId` attribute = their UserId, the same attribute combat uses for friendly fire). Grouping Roblox parties is left for when squads matter (milestone 7's downed/revive).
 - **The raid ends early when empty** (`EndRaidWhenEmpty`), so nobody waits on an empty ruin until 12:00.
-- **Stash** lives in server memory (survives dying and new rounds, not leaving the server) until milestone 8.
+- **Stash** is saved with ProfileStore since milestone 8 (see `docs/tower.md`).
 - **Results** show for 12 s; your own card for 8 s.
-- **The Tower** is a placeholder round hall at the world origin with a spawn pad and the Raid Portal; milestone 8 adds the stations.
+- **The Tower** is a round hall at the world origin with a spawn pad and the Raid Portal; milestone 8 added the four stations.
 - **Health and mana** are refilled when you enter a raid.

@@ -6,9 +6,8 @@
 	- Downed: in a squad, 0 HP downs you for 20 s; a squadmate holds F for 4 s to
 	  revive you with 30 HP. Solo wizards die at 0 HP.
 	- Bodies: a dead wizard leaves their body and a loot bag holding everything
-	  they lost (DOC: everything carried except one soulbound item; the soulbound
-	  slot arrives with the Loadout Wardrobe in milestone 8, so for now all of it
-	  drops). Anyone can open the bag; anyone can hold F on the body for 3 s to
+	  they lost (DOC: everything carried except one soulbound item: the bag, plus
+	  the equipped staff core and trinket unless soulbound at the Loadout Wardrobe). Anyone can open the bag; anyone can hold F on the body for 3 s to
 	  tear out a random equipped spell as a 3-charge Spell Page, once per body.
 	- SpellPages: Use on a page readies it; key 5 casts it in the raid.
 	- SpawnProtection: 15 s of invulnerability on entering the ruin, ended early by casting.
@@ -38,6 +37,7 @@ local Downed = require(DeathFolder.Downed)
 local Bodies = require(DeathFolder.Bodies)
 local SpawnProtection = require(DeathFolder.SpawnProtection)
 local SpellPages = require(DeathFolder.SpellPages)
+local RaidGear = require(script.Parent.Parent.Tower.RaidGear)
 
 local CombatService = require(script.Parent.CombatService)
 local LootService = require(script.Parent.LootService)
@@ -85,8 +85,15 @@ local function onWizardDied(character: Model, player: Player?)
 		items = standInBags[character] or {}
 		standInBags[character] = nil
 	end
-	-- DOC: everything carried drops except the one soulbound item (milestone 8 adds the slot).
+	-- DOC: everything carried drops except the one soulbound item. The bag never holds
+	-- the soulbound item; the equipped core and trinket drop unless soulbound (RaidGear).
 	local _kept, dropped = DeathRules.splitOnDeath(items, nil)
+	if player then
+		local _gearKept, gearDropped = RaidGear.lose(player)
+		for _, item in gearDropped do
+			table.insert(dropped, item)
+		end
+	end
 	Bodies.drop({
 		Model = character,
 		Point = torso.Position,
@@ -144,6 +151,13 @@ local function onPlayerRemoving(player: Player)
 		task.wait(0.05)
 		local items = pendingLost[player] or {}
 		pendingLost[player] = nil
+		if wasRaiding then
+			-- Leaving counts as death: the gear that wasn't soulbound goes in the bag too.
+			local _gearKept, gearDropped = RaidGear.lose(player)
+			for _, item in gearDropped do
+				table.insert(items, item)
+			end
+		end
 		if DeathConfig.Body.DropBagOnLeave and wasRaiding and alive and point and #items > 0 then
 			Bodies.drop({
 				Model = nil,

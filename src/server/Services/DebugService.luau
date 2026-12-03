@@ -34,6 +34,16 @@
 --   ServerScriptService.ArcaneServerDebug:Invoke("protect", player)  (spawn protection now)
 --   ServerScriptService.ArcaneServerDebug:Invoke("raidMode", "PvP" | "PvE")
 --   ServerScriptService.ArcaneServerDebug:Invoke("squad", player, squadId)
+-- Persistence and the Tower (milestone 8):
+--   ServerScriptService.ArcaneServerDebug:Invoke("profile", player)   -> { Backend, Data } (saved data, identities included)
+--   ServerScriptService.ArcaneServerDebug:Invoke("rejoin", player)    (save + release + load again, like leaving and rejoining)
+--   ServerScriptService.ArcaneServerDebug:Invoke("stashAdd", player, kind, opts?)
+--     (opts = { Rarity, SpellId, ItemId, Count, Identity = "StaffCore" | "Trinket" | "Research" | "Aether" | "Cursed" })
+--   ServerScriptService.ArcaneServerDebug:Invoke("aether", player, amount)    (sets the balance)
+--   ServerScriptService.ArcaneServerDebug:Invoke("forgetSpell", player, spellId)
+--   ServerScriptService.ArcaneServerDebug:Invoke("resetProfile", player)
+--   ServerScriptService.ArcaneServerDebug:Invoke("toStation", player, "Stash" | "Wardrobe" | "Altar" | "Desk")
+--   ServerScriptService.ArcaneServerDebug:Invoke("tower", player, action, a)  -> (ok, message), as if the client asked
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -50,6 +60,12 @@ local MatchService = require(script.Parent.MatchService)
 local ExtractionService = require(script.Parent.ExtractionService)
 local RuinService = require(script.Parent.RuinService)
 local DeathService = require(script.Parent.DeathService)
+local TowerService = require(script.Parent.TowerService)
+local PlayerDataService = require(script.Parent.PlayerDataService)
+local PlayerData = require(script.Parent.Parent.Data.PlayerData)
+local StashRules = require(ReplicatedStorage.Shared.Tower.StashRules)
+local LootRoller = require(ReplicatedStorage.Shared.Loot.LootRoller)
+local SeededRandom = require(ReplicatedStorage.Shared.SeededRandom)
 
 local Players = game:GetService("Players")
 local CollectionService = game:GetService("CollectionService")
@@ -147,6 +163,103 @@ function DebugService:Start()
 			return true
 		elseif command == "stash" and isPlayer then
 			return ExtractionService:GetStash(a)
+		elseif command == "profile" and isPlayer then
+			return { Backend = PlayerData.backend(), Data = PlayerData.get(a) }
+		elseif command == "rejoin" and isPlayer then
+			return PlayerDataService:Rejoin(a)
+		elseif command == "stashAdd" and isPlayer and type(b) == "string" then
+			local data = PlayerData.get(a)
+			if not data then
+				return false
+			end
+			local opts = if type(c) == "table" then c else {}
+			local entry: any = {
+				Id = data.NextItemId,
+				Kind = b,
+				Count = opts.Count or 1,
+				Rarity = opts.Rarity,
+				SpellId = opts.SpellId,
+				ItemId = opts.ItemId,
+			}
+			data.NextItemId += 1
+			if b == "Relic" then
+				entry.Rarity = entry.Rarity or "Rare"
+				local identity = LootRoller.rollIdentity(SeededRandom.new(math.random(1, 2 ^ 30)), entry.Rarity)
+				if type(opts.Identity) == "string" then
+					identity.Kind = opts.Identity
+					if (opts.Identity == "StaffCore" or opts.Identity == "Trinket") and not identity.ItemId then
+						identity.ItemId = opts.ItemId or (if opts.Identity == "StaffCore" then "EmberCore" else "MendersCharm")
+					end
+				end
+				if opts.ItemId then
+					identity.ItemId = opts.ItemId
+				end
+				entry.ItemId = nil
+				entry.Identity = identity
+			elseif b == "SpellPage" then
+				entry.SpellId = entry.SpellId or "Fireball"
+				entry.Charges = 3
+			elseif (b == "StaffCore" or b == "Trinket") then
+				entry.Rarity = entry.Rarity or "Rare"
+				entry.ItemId = entry.ItemId or (if b == "StaffCore" then "EmberCore" else "MendersCharm")
+			end
+			StashRules.addEntry(data.Stash, entry, nil)
+			PlayerData.save(a)
+			PlayerData.changed(a)
+			return entry.Id
+		elseif command == "aether" and isPlayer and type(b) == "number" then
+			local data = PlayerData.get(a)
+			if data then
+				data.Aether = math.max(0, math.floor(b))
+				PlayerData.save(a)
+				PlayerData.changed(a)
+				return data.Aether
+			end
+			return false
+		elseif command == "forgetSpell" and isPlayer and type(b) == "string" then
+			local data = PlayerData.get(a)
+			local index = data and table.find(data.KnownSpells, b)
+			if data and index then
+				table.remove(data.KnownSpells, index)
+				local slot = table.find(data.Spells, b)
+				if slot then
+					data.Spells[slot] = ""
+				end
+				PlayerData.save(a)
+				PlayerData.changed(a)
+				return true
+			end
+			return false
+		elseif command == "resetProfile" and isPlayer then
+			local data = PlayerData.get(a)
+			if not data then
+				return false
+			end
+			local fresh = StashRules.newProfile()
+			for key in data :: any do
+				(data :: any)[key] = nil
+			end
+			for key, value in fresh :: any do
+				(data :: any)[key] = value
+			end
+			PlayerData.save(a)
+			PlayerData.changed(a)
+			return true
+		elseif command == "toStation" and isPlayer and type(b) == "string" then
+			local station = TowerService:GetStations()[b :: any]
+			local character = a.Character
+			local root = character and character:FindFirstChild("HumanoidRootPart")
+			if not (station and root and root:IsA("BasePart")) then
+				return false
+			end
+			-- Stand a few studs out from the station's front, facing it.
+			local target = station.Model:GetPivot().Position
+			local away = station.Point - Vector3.new(target.X, station.Point.Y, target.Z)
+			local at = station.Point + Vector3.new(0, 3, 0) + (if away.Magnitude > 0.1 then away.Unit * 3 else Vector3.zero)
+			(character :: Model):PivotTo(CFrame.lookAt(at, Vector3.new(target.X, at.Y, target.Z)))
+			return true
+		elseif command == "tower" and isPlayer and type(b) == "string" then
+			return TowerService:Act(a, b, c, nil)
 		elseif command == "raidTime" then
 			return RuinService:GetRaidTime()
 		elseif command == "spawnWizard" and typeof(a) == "Vector3" then
