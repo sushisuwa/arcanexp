@@ -226,9 +226,11 @@ Visuals.Animations = {
 	-- Which poses each spell plays, and when (seconds).
 	Casts = {
 		ArcaneBolt = { { Pose = "Thrust", Aim = true, Delay = 0, In = 0.06, Hold = 0.14, Out = 0.25 } },
-		Fireball = { -- a backhand: coil to the left shoulder, then sweep across
-			{ Pose = "Coil", Delay = 0, In = 0.1, Hold = 0.03, Out = 0.15 },
-			{ Pose = "Sling", Delay = 0.11, In = 0.12, Hold = 0.12, Out = 0.35 },
+		-- A backhand: coil to the left shoulder, then sweep across. The fire leaves as the
+		-- staff passes the front (Config/Spells Fireball.CastDelay), so retime both together.
+		Fireball = {
+			{ Pose = "Coil", Delay = 0, In = 0.22, Hold = 0.1, Out = 0.2 },
+			{ Pose = "Sling", Delay = 0.3, In = 0.16, Hold = 0.15, Out = 0.4 },
 		},
 		Blink = { { Pose = "Dash", Delay = 0, In = 0.05, Hold = 0.12, Out = 0.3 } },
 		Ward = { { Pose = "Guard", Delay = 0, In = 0.12, Hold = 0.45, Out = 0.35 } },

@@ -443,7 +443,8 @@ local function destroyVisual(visual: Visual)
 end
 
 -- My own cast: show the ball immediately, before the server has answered.
-function Vfx.predictProjectile(castId: number, spell: SpellDef, origin: Vector3, direction: Vector3)
+-- announce = false when the cast animation already started (wind-up spells).
+function Vfx.predictProjectile(castId: number, spell: SpellDef, origin: Vector3, direction: Vector3, announce: boolean?)
 	local projectile = spell.Projectile
 	if not projectile then
 		return
@@ -464,7 +465,9 @@ function Vfx.predictProjectile(castId: number, spell: SpellDef, origin: Vector3,
 	placeBall(visual, origin)
 	predicted[castId] = visual
 	Vfx.castFlash(origin, spell)
-	Vfx.Cast:Fire(Players.LocalPlayer.UserId, spell.Vfx.Color, spell.Id, direction)
+	if announce ~= false then
+		Vfx.Cast:Fire(Players.LocalPlayer.UserId, spell.Vfx.Color, spell.Id, direction)
+	end
 end
 
 -- A little puff at the cast point (the staff tip area).
@@ -526,7 +529,8 @@ function Vfx.onProjectileSpawned(payload: Types.ProjectileSpawnedPayload, isMine
 	if age < 0.3 then
 		Vfx.castFlash(payload.Origin, spell)
 	end
-	if payload.CasterUserId ~= 0 then
+	-- Wind-up spells announced the cast when it started (SpellEffect).
+	if payload.CasterUserId ~= 0 and (spell.CastDelay or 0) <= 0 then
 		local aim = if payload.Velocity.Magnitude > 1e-3 then payload.Velocity.Unit else nil
 		Vfx.Cast:Fire(payload.CasterUserId, spell.Vfx.Color, spell.Id, aim)
 	end

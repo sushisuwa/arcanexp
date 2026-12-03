@@ -60,6 +60,12 @@ the rig, joint rotations from `Visuals.Animations` are applied to each Motor6D's
   the fire), Blink lunges with the arms swept back, Ward raises the staff and free hand. A cast pose takes over the
   joints it names while it plays, then eases back. Triggered by `Vfx.Cast` (every wizard, every
   client), which now also carries the spell id and, for projectiles, the aim direction.
+- Wind-up: a projectile spell with `CastDelay` (Config/Spells; Fireball 0.38 s) starts its
+  animation at the cast and launches when the swing passes the front. The server spends mana and
+  cooldown at the cast, tells other clients through `SpellEffect` so their animation starts too,
+  and launches after the delay unless the caster died, ragdolled or went down (then the caster
+  gets a `CastResult` refusal and drops its predicted ball). Retime `Casts.Fireball` and
+  `CastDelay` together.
 - Flinch: a short recoil added on top whenever the character loses health.
 
 Ragdolled (`Ragdolled` attribute) and dead characters are left to physics. R6 rigs only get the
