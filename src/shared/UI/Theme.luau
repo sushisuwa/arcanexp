@@ -50,7 +50,7 @@ export type Preset = {
 	SlotShape: SlotShape,
 }
 
-local PRESET: PresetId = "Gilded"
+local PRESET: PresetId = "Runebound"
 
 local function family(name: string, weight: Enum.FontWeight?): Font
 	return Font.new(`rbxasset://fonts/families/{name}.json`, weight or Enum.FontWeight.Regular)

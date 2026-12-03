@@ -7,11 +7,11 @@ decorative borders on most panels and on the ability icons.
 
 - `src/shared/UI/Theme.luau`: fonts, colours and border style. `PRESET` picks one of
   three looks mocked in Studio:
-  - `Gilded` (default): Fondamento headers, Merriweather body, plum panels, gold double
+  - `Gilded`: Fondamento headers, Merriweather body, plum panels, gold double
     frame with diamond corner studs, square ability slots.
   - `Stone`: Grenze Gotisch headers, Garamond-style body (Guru), grey stone panels with a
     bevelled edge and iron rivets.
-  - `Runebound`: Accanthis serif headers, Merriweather body, dark panels with violet
+  - `Runebound` (default, Jalen's pick 2026-12-03): Accanthis serif headers, Merriweather body, dark panels with violet
     corner brackets, round rune-ringed ability slots.
 - `src/shared/UI/Ornament.luau`: draws the borders from GUI primitives (no uploaded
   images): `panel`, `button`, `bar`, `fill`, `divider`, `slot`, `badge`, `spellIcon`,
