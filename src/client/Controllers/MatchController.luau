@@ -101,7 +101,6 @@ local function panelFrame(name: string, parent: Instance, maxWidth: number): Fra
 	frame.AnchorPoint = Vector2.new(0.5, 0.5)
 	frame.Position = UDim2.fromScale(0.5, 0.45)
 	frame.Size = UDim2.new(0.92, 0, 0, 0)
-	frame.AutomaticSize = Enum.AutomaticSize.Y
 	frame.BackgroundColor3 = COLORS.Panel
 	frame.BackgroundTransparency = 0.03
 	local limit = Instance.new("UISizeConstraint")
@@ -118,6 +117,11 @@ local function panelFrame(name: string, parent: Instance, maxWidth: number): Fra
 	list.Padding = UDim.new(0, 4)
 	list.HorizontalAlignment = Enum.HorizontalAlignment.Center
 	list.Parent = frame
+	-- Sized from the list rather than AutomaticSize, which also counted the border
+	-- overlay and left a tall empty strip under the rows.
+	list:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
+		frame.Size = UDim2.new(0.92, 0, 0, list.AbsoluteContentSize.Y + 28)
+	end)
 	Ornament.panel(frame)
 	frame.Parent = parent
 	return frame
@@ -258,7 +262,10 @@ local function updateBanner(state: Instance)
 	if not (frame and titleLabel and sub) then
 		return
 	end
-	if player:GetAttribute("InRaid") == true then
+	local towerUI = player.PlayerGui:FindFirstChild("TowerUI")
+	local towerPanel = towerUI and towerUI:FindFirstChild("TowerPanel")
+	local stationOpen = towerPanel ~= nil and towerPanel:IsA("GuiObject") and towerPanel.Visible
+	if player:GetAttribute("InRaid") == true or stationOpen or card ~= nil then
 		frame.Visible = false
 		return
 	end

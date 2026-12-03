@@ -147,7 +147,7 @@ local function render()
 			end
 		end)
 	end
-	list.CanvasSize = UDim2.fromOffset(0, #items * (ROW_HEIGHT + 4))
+	list.CanvasSize = UDim2.fromOffset(0, #items * (ROW_HEIGHT + 4) + 3)
 end
 
 local function onBodyLoot(payload: DeathTypes.BodyLootPayload)
@@ -206,6 +206,11 @@ local function build(gui: ScreenGui)
 	list.ScrollBarThickness = 4
 	list.CanvasSize = UDim2.new()
 	list.Parent = panel
+	-- Room for the rows' outer edges, which the ScrollingFrame would clip.
+	local listPad = Instance.new("UIPadding")
+	listPad.PaddingTop = UDim.new(0, 3)
+	listPad.PaddingLeft = UDim.new(0, 3)
+	listPad.Parent = list
 	local layout = Instance.new("UIListLayout")
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Padding = UDim.new(0, 4)

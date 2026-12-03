@@ -641,6 +641,12 @@ local function buildPanel()
 	body.CanvasSize = UDim2.new()
 	body.AutomaticCanvasSize = Enum.AutomaticSize.Y
 	body.Parent = panel
+	-- Room for the sections' outer edges, which the ScrollingFrame would clip.
+	local bodyPad = Instance.new("UIPadding")
+	bodyPad.PaddingTop = UDim.new(0, 3)
+	bodyPad.PaddingLeft = UDim.new(0, 3)
+	bodyPad.PaddingBottom = UDim.new(0, 3)
+	bodyPad.Parent = body
 	local bodyList = Instance.new("UIListLayout")
 	bodyList.Padding = UDim.new(0, 6)
 	bodyList.SortOrder = Enum.SortOrder.LayoutOrder
@@ -682,6 +688,13 @@ local function buildPanel()
 	grid.AutomaticSize = Enum.AutomaticSize.Y
 	grid.CanvasSize = UDim2.new()
 	grid.Parent = gridHolder
+	-- A ScrollingFrame clips its children, so leave room for the cells' outer edges.
+	local gridPad = Instance.new("UIPadding")
+	gridPad.PaddingTop = UDim.new(0, 3)
+	gridPad.PaddingBottom = UDim.new(0, 3)
+	gridPad.PaddingLeft = UDim.new(0, 3)
+	gridPad.PaddingRight = UDim.new(0, 3)
+	gridPad.Parent = grid
 	local layout = Instance.new("UIGridLayout")
 	layout.CellPadding = UDim2.fromOffset(5, 5)
 	layout.CellSize = UDim2.new(0.25, -4, 0, 58)
