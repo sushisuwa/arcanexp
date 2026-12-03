@@ -312,14 +312,18 @@ local function runRaid(timeScale: number?)
 	}
 	roundResultsRemote:FireAllClients(payload)
 	MatchService.RaidEnded:Fire(current.Round, list)
-	setPhase("Results", now() + MatchConfig.ResultsDuration)
-	task.wait(MatchConfig.ResultsDuration)
 
-	-- Clear the ruin and go back to the Tower.
+	-- Nobody is inside any more: clear the ruin now so its clock stops (a raid that
+	-- empties early would otherwise keep collapsing wings through the results).
 	pcall(function()
 		EnemyService:ClearEnemies()
 	end)
 	RuinService:DestroyRuin()
+
+	setPhase("Results", now() + MatchConfig.ResultsDuration)
+	task.wait(MatchConfig.ResultsDuration)
+
+	-- Back to the Tower.
 	raid = nil
 	for player in current.Results do
 		if player.Parent then
