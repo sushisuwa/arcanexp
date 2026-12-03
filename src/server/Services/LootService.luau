@@ -24,6 +24,7 @@
 		LootService:GiveItem(player, item) -> number added
 		LootService:TakeAll(player) -> { BagItem }      -- extraction / death drops (milestones 6-7)
 		LootService:RemoveItem(player, uid) -> BagItem? -- e.g. a Rift Scroll consumed by its channel
+		LootService:UseCharge(player, uid) -> number?   -- a Spell Page cast; returns charges left (milestone 7)
 		LootService:RegisterUseHandler(kind, handler)   -- items whose Use another service runs (Rift Scroll)
 		LootService:GetRelicIdentity(uid) -> RelicIdentity?
 		LootService:SpawnLoot(item, floorPoint) -> Model -- enemy drops (milestone 5)
@@ -588,6 +589,26 @@ function LootService:RemoveItem(player: Player, uid: number): BagItem?
 			local removed = Bag.remove(bag, slot)
 			pushBag(player, if removed then { Kind = "Used", Item = Bag.copyItem(removed), Count = removed.Count } else nil)
 			return removed
+		end
+	end
+	return nil
+end
+
+-- Takes one charge off a Spell Page (milestone 7: pages are cast from the bag).
+-- At 0 charges the page crumbles. Returns the charges left, or nil if the page is gone.
+function LootService:UseCharge(player: Player, uid: number): number?
+	local bag = getBag(player)
+	for slot, item in bag.Slots do
+		if item and item.Uid == uid then
+			local left = math.max(0, (item.Charges or 0) - 1)
+			if left <= 0 then
+				local removed = Bag.remove(bag, slot)
+				pushBag(player, if removed then { Kind = "Used", Item = Bag.copyItem(removed), Count = 1 } else nil)
+			else
+				item.Charges = left
+				pushBag(player, nil)
+			end
+			return left
 		end
 	end
 	return nil

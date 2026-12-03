@@ -14,8 +14,13 @@
 	  ("RaidResult"), and everyone gets the round's results at the end ("RoundResults").
 
 	Replicated state: ReplicatedStorage.MatchState attributes Phase, PhaseEndsAt
-	(server time, 0 = none), Queued, MaxRaidPlayers, Round, RaidersInside, Seed;
+	(server time, 0 = none), Queued, MaxRaidPlayers, Round, RaidersInside, Seed,
+	RaidMode ("PvP" | "PvE": the next raid's mode, or the running raid's);
 	player attributes Queued, InRaid, SquadId.
+
+	PvE option (milestone 7): the Tower's Raid Mode lectern switches the next raid
+	between PvP and PvE before it starts. In a PvE raid wizards can't hurt each
+	other (CombatService:SetPvPEnabled).
 
 	Public API:
 		MatchService:GetPhase() -> Phase
@@ -23,6 +28,7 @@
 		MatchService:StartRaidNow(timeScale?)     -- Studio debug: skip the countdown
 		MatchService:EndRaidNow()                 -- Studio debug: jump to results
 		MatchService:GetState() -> table          -- Studio debug
+		MatchService:SetRaidMode(mode) / GetRaidMode()
 	Signals:
 		PhaseChanged(phase), RaidStarted(round, seed, players), RaidEnded(round, results)
 ]]
@@ -40,6 +46,7 @@ local MatchTypes = require(Shared.MatchTypes)
 local MatchConfig = require(Shared.Config.Match)
 local RaidConfig = require(Shared.Config.Raid)
 local RoundRules = require(Shared.Match.RoundRules)
+local DeathTypes = require(Shared.DeathTypes)
 local Bag = require(Shared.Loot.Bag)
 
 local MatchFolder = script.Parent.Parent.Match
@@ -55,6 +62,7 @@ type BagItem = LootTypes.BagItem
 type Phase = MatchTypes.Phase
 type ExitKind = MatchTypes.ExitKind
 type RaiderResult = MatchTypes.RaiderResult
+type RaidMode = DeathTypes.RaidMode
 
 type Raid = {
 	Round: number,
@@ -77,6 +85,7 @@ local queue: { Player } = {}
 local countdownEndsAt: number? = nil
 local round = 0
 local raid: Raid? = nil
+local raidMode: RaidMode = MatchConfig.DefaultRaidMode
 local lostBags: { [Player]: { BagItem } } = {}
 local lobby: Lobby.BuiltLobby
 local state: Folder
@@ -267,12 +276,13 @@ local function runRaid(timeScale: number?)
 	end
 
 	local scale = if RunService:IsStudio() then (timeScale or RaidConfig.DebugTimeScale) else 1
+	CombatService:SetPvPEnabled(raidMode == "PvP")
 	ExtractionService:BeginRaid(going)
 	RuinService:StartUnraveling(scale)
 	setPhase("Raid", now() + RaidConfig.Duration / scale)
 	publishQueue()
 	MatchService.RaidStarted:Fire(round, layout.seed, going)
-	print(`[MatchService] Round {round}: {#going} wizard(s) entered ruin {layout.seed} (x{scale} speed)`)
+	print(`[MatchService] Round {round}: {#going} wizard(s) entered ruin {layout.seed} ({raidMode}, x{scale} speed)`)
 
 	-- Wait for the final collapse, or for the ruin to empty.
 	while not (current.ForceEnd or RoundRules.raidOver(countInside(), current.Collapsed, MatchConfig.EndRaidWhenEmpty)) do
@@ -325,6 +335,7 @@ local function runRaid(timeScale: number?)
 
 	-- Back to the Tower.
 	raid = nil
+	CombatService:SetPvPEnabled(true)
 	for player in current.Results do
 		if player.Parent then
 			player:SetAttribute("InRaid", false)
@@ -404,6 +415,8 @@ function MatchService:Init()
 
 	lobby = Lobby.build()
 	lobby.model.Parent = Workspace
+	state:SetAttribute("RaidMode", raidMode)
+	lobby.setModeText(raidMode)
 
 	LootService.BagLost:Connect(function(player: Player, items: { BagItem })
 		if raid and raid.Results[player] then
@@ -435,6 +448,11 @@ function MatchService:Start()
 		end
 		MatchService:SetQueued(player, not table.find(queue, player))
 	end)
+	lobby.modePrompt.Triggered:Connect(function(_player: Player)
+		if RoundRules.canQueue(phase) then
+			MatchService:SetRaidMode(if raidMode == "PvP" then "PvE" else "PvP")
+		end
+	end)
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	Players.PlayerRemoving:Connect(onPlayerRemoving)
 	for _, player in Players:GetPlayers() do
@@ -459,6 +477,22 @@ end
 
 function MatchService:GetPhase(): Phase
 	return phase
+end
+
+-- The next raid's mode. Locked while a raid runs.
+function MatchService:SetRaidMode(mode: RaidMode): boolean
+	if (mode ~= "PvP" and mode ~= "PvE") or not RoundRules.canQueue(phase) then
+		return false
+	end
+	raidMode = mode
+	state:SetAttribute("RaidMode", mode)
+	lobby.setModeText(mode)
+	print(`[MatchService] Next raid: {mode}`)
+	return true
+end
+
+function MatchService:GetRaidMode(): RaidMode
+	return raidMode
 end
 
 function MatchService:StartRaidNow(timeScale: number?)
@@ -495,6 +529,7 @@ function MatchService:GetState(): { [string]: any }
 	end
 	return {
 		Phase = phase,
+		Mode = raidMode,
 		Round = round,
 		Queue = queued,
 		CountdownLeft = if countdownEndsAt then countdownEndsAt - now() else nil,

@@ -21,6 +21,8 @@ export type BuiltLobby = {
 	spawnCFrame: CFrame, -- where returning wizards are placed (facing the portal)
 	portalPrompt: ProximityPrompt,
 	portalCFrame: CFrame,
+	modePrompt: ProximityPrompt, -- the Raid Mode lectern (PvP / PvE)
+	setModeText: (mode: string) -> (),
 }
 
 local STONE = Color3.fromRGB(74, 70, 84)
@@ -84,7 +86,7 @@ local function torch(parent: Instance, at: CFrame)
 	holder.CanCollide = false
 end
 
-local function sign(parent: BasePart, text: string)
+local function sign(parent: BasePart, text: string): TextLabel
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Front -- the face toward the hall (a lookAt frame looks along -Z)
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.PixelsPerStud
@@ -101,6 +103,7 @@ local function sign(parent: BasePart, text: string)
 	label.Text = text
 	label.Parent = gui
 	gui.Parent = parent
+	return label
 end
 
 function Lobby.build(): BuiltLobby
@@ -236,6 +239,49 @@ function Lobby.build(): BuiltLobby
 	glow("SpawnRunes", Vector3.new(0.3, 11, 11), CFrame.new(spawnPos + Vector3.new(0, 0.15, 0)) * UPRIGHT, ARCANE, 0.5, model, Enum.PartType.Cylinder)
 	block("SpawnPad", Vector3.new(0.4, 10, 10), CFrame.new(spawnPos + Vector3.new(0, 0.2, 0)) * UPRIGHT, STONE_DARK, Enum.Material.Marble, model, Enum.PartType.Cylinder)
 
+	-- The Raid Mode lectern beside the portal: an open book on a stone stand.
+	-- Its prompt switches the next raid between PvP and PvE (MatchService).
+	local lecternOffset = Vector3.new(cfg.ModeLecternOffset[1], cfg.ModeLecternOffset[2], cfg.ModeLecternOffset[3])
+	local lecternFloor = Vector3.new(origin.X + lecternOffset.X, floorTop, origin.Z + lecternOffset.Z)
+	local lecternFrame = CFrame.lookAt(lecternFloor, Vector3.new(origin.X, floorTop, origin.Z))
+	local lectern = Instance.new("Model")
+	lectern.Name = "RaidModeLectern"
+	lectern.Parent = model
+	block("Foot", Vector3.new(3, 0.6, 3), lecternFrame * CFrame.new(0, 0.3, 0), STONE_DARK, Enum.Material.Slate, lectern)
+	block("Stem", Vector3.new(3.4, 1.2, 1.2), lecternFrame * CFrame.new(0, 2.3, 0) * UPRIGHT, STONE, Enum.Material.Slate, lectern, Enum.PartType.Cylinder)
+	local desk = block("Desk", Vector3.new(3.2, 0.4, 2.4), lecternFrame * CFrame.new(0, 4.1, 0) * CFrame.Angles(math.rad(-25), 0, 0), TRIM, Enum.Material.Wood, lectern)
+	local pageColor = Color3.fromRGB(236, 224, 190)
+	for _, side in { -1, 1 } do
+		block("Page", Vector3.new(1.35, 0.12, 1.9), desk.CFrame * CFrame.new(side * 0.72, 0.26, 0) * CFrame.Angles(0, 0, math.rad(side * -6)), pageColor, Enum.Material.SmoothPlastic, lectern)
+	end
+	block("Spine", Vector3.new(0.14, 0.2, 1.95), desk.CFrame * CFrame.new(0, 0.24, 0), Color3.fromRGB(110, 40, 40), Enum.Material.Fabric, lectern)
+	local candle = block("Candle", Vector3.new(0.7, 0.35, 0.35), desk.CFrame * CFrame.new(1.4, 0.5, 0.9) * UPRIGHT, pageColor, Enum.Material.SmoothPlastic, lectern, Enum.PartType.Cylinder)
+	local wick = Instance.new("Fire")
+	wick.Size = 1
+	wick.Heat = 2
+	wick.Parent = candle
+	local plate = block("ModePlate", Vector3.new(4.6, 1.4, 0.2), lecternFrame * CFrame.new(0, 6.2, 0.4), STONE_DARK, Enum.Material.Slate, lectern)
+	plate.CanCollide = false
+	local modeLabel = sign(plate, "")
+	local modeAnchor = Instance.new("Attachment")
+	modeAnchor.Name = "ModePrompt"
+	modeAnchor.Parent = desk
+	local modePrompt = Instance.new("ProximityPrompt")
+	modePrompt.Name = "RaidMode"
+	modePrompt.ActionText = "Switch raid mode"
+	modePrompt.ObjectText = "Raid Mode"
+	modePrompt.KeyboardKeyCode = Enum.KeyCode.F
+	modePrompt.HoldDuration = 0
+	modePrompt.MaxActivationDistance = cfg.ModePromptDistance
+	modePrompt.RequiresLineOfSight = false
+	modePrompt.Parent = modeAnchor
+	local function setModeText(mode: string)
+		local pvp = mode == "PvP"
+		modeLabel.Text = if pvp then "NEXT RAID: PvP" else "NEXT RAID: PvE"
+		modeLabel.TextColor3 = if pvp then Color3.fromRGB(255, 170, 150) else Color3.fromRGB(170, 255, 190)
+		modePrompt.ObjectText = if pvp then "Raid Mode: PvP (wizards can fight)" else "Raid Mode: PvE (no wizard fights)"
+	end
+
 	local spawnCFrame = CFrame.lookAt(spawnPos + Vector3.new(0, 3.5, 0), Vector3.new(portalFloor.X, spawnPos.Y + 3.5, portalFloor.Z))
 	return {
 		model = model,
@@ -243,6 +289,8 @@ function Lobby.build(): BuiltLobby
 		spawnCFrame = spawnCFrame,
 		portalPrompt = prompt,
 		portalCFrame = portalFrame,
+		modePrompt = modePrompt,
+		setModeText = setModeText,
 	}
 end
 

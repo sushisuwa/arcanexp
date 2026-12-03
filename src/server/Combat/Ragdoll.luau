@@ -18,8 +18,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local SpellsConfig = require(ReplicatedStorage.Shared.Config.Spells)
 
+-- A rig joint: a classic Motor6D, or the AnimationConstraint that Roblox's newer
+-- avatar joints use in its place (Studio's characters have no Motor6Ds at all).
 type Joint = {
-	Motor: Motor6D,
+	Motor: Motor6D | AnimationConstraint,
 	Socket: BallSocketConstraint,
 }
 
@@ -29,6 +31,9 @@ type Rig = {
 }
 
 local Ragdoll = {}
+
+-- GUESS: studs/s backwards push that topples a body going limp in place.
+local TOPPLE_SPEED = 14
 
 local rigs: { [Model]: Rig } = {}
 local tokens: { [Model]: number } = {}
@@ -92,6 +97,42 @@ local function buildRig(character: Model): Rig
 		table.insert(joints, { Motor = descendant, Socket = socket })
 	end
 
+	-- Newer avatars join their limbs with AnimationConstraints instead. Their
+	-- attachments already sit at the joint, so the socket reuses them.
+	for _, descendant in character:GetDescendants() do
+		if not descendant:IsA("AnimationConstraint") then
+			continue
+		end
+		local a0, a1 = descendant.Attachment0, descendant.Attachment1
+		local part0 = if a0 then a0.Parent else nil
+		local part1 = if a1 then a1.Parent else nil
+		if not (a0 and a1 and part0 and part1 and part0:IsA("BasePart") and part1:IsA("BasePart")) then
+			continue
+		end
+		if part0.Name == "HumanoidRootPart" or part1.Name == "HumanoidRootPart" then
+			continue
+		end
+		local socket = Instance.new("BallSocketConstraint")
+		socket.Name = "RagdollSocket"
+		socket.Attachment0 = a0
+		socket.Attachment1 = a1
+		socket.LimitsEnabled = true
+		socket.UpperAngle = limits.UpperAngle
+		socket.TwistLimitsEnabled = true
+		socket.TwistLowerAngle = limits.TwistLowerAngle
+		socket.TwistUpperAngle = limits.TwistUpperAngle
+		socket.Enabled = false
+		socket.Parent = part1
+
+		local noCollide = Instance.new("NoCollisionConstraint")
+		noCollide.Name = "RagdollNoCollide"
+		noCollide.Part0 = part0
+		noCollide.Part1 = part1
+		noCollide.Parent = part1
+
+		table.insert(joints, { Motor = descendant, Socket = socket })
+	end
+
 	local rig: Rig = { Joints = joints, SavedCollide = {} }
 	rigs[character] = rig
 	character.Destroying:Connect(function()
@@ -140,6 +181,9 @@ local function standUp(character: Model, token: number)
 	local root = getRoot(character)
 	if not (humanoid and rig and root) or humanoid.Health <= 0 or not character.Parent then
 		return -- dead bodies stay limp
+	end
+	if character:GetAttribute("Downed") == true then
+		return -- downed wizards stay down until revived (Ragdoll.release)
 	end
 
 	for _, joint in rig.Joints do
@@ -218,6 +262,18 @@ function Ragdoll.apply(character: Model, duration: number, velocity: Vector3?, p
 		end
 		setOwnership(character, nil)
 		humanoid:ChangeState(Enum.HumanoidStateType.Physics)
+		if permanent then
+			-- A limp body with nothing pushing it can stay balanced on its feet.
+			-- Tip the upper body backwards so the dead and the downed fall over.
+			local root = getRoot(character)
+			local back = if root then -root.CFrame.LookVector else Vector3.zero
+			for _, name in { "UpperTorso", "Torso", "Head" } do
+				local part = character:FindFirstChild(name)
+				if part and part:IsA("BasePart") and not part.Anchored then
+					part.AssemblyLinearVelocity += back * TOPPLE_SPEED
+				end
+			end
+		end
 	end
 
 	if velocity then
@@ -236,6 +292,17 @@ function Ragdoll.apply(character: Model, duration: number, velocity: Vector3?, p
 	if not permanent then
 		task.delay(duration, standUp, character, token)
 	end
+end
+
+-- Stands a ragdolled body up now, cancelling any pending get-up (a revive).
+-- Clear the "Downed" attribute first, or the body stays down.
+function Ragdoll.release(character: Model)
+	if not Ragdoll.isRagdolled(character) then
+		return
+	end
+	local token = (tokens[character] or 0) + 1
+	tokens[character] = token
+	standUp(character, token)
 end
 
 return Ragdoll

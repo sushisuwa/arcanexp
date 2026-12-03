@@ -7,6 +7,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Controls = require(ReplicatedStorage.Shared.Config.Controls)
+local DeathConfig = require(ReplicatedStorage.Shared.Config.Death)
 local Signal = require(ReplicatedStorage.Shared.Signal)
 
 local InputController = {
@@ -30,6 +31,8 @@ function InputController:Start()
 		local slot = table.find(Controls.CastKeys, input.KeyCode)
 		if slot then
 			InputController.CastSlot:Fire(slot)
+		elseif input.KeyCode == Controls.PageCastKey then
+			InputController.CastSlot:Fire(DeathConfig.Pages.Slot) -- the readied Spell Page
 		elseif input.KeyCode == Controls.Interact then
 			InputController.Interact:Fire(true)
 		end
