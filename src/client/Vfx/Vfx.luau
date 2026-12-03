@@ -41,8 +41,9 @@ local WHITE = Color3.new(1, 1, 1)
 
 local Vfx = {}
 
--- Fired whenever a wizard casts, so their staff can flash: (casterUserId, colour).
-Vfx.Cast = Signal.new() :: Signal.Signal<number, Color3>
+-- Fired whenever a wizard casts, so their staff can flash and their body can
+-- play a cast pose: (casterUserId, colour, spellId).
+Vfx.Cast = Signal.new() :: Signal.Signal<number, Color3, string>
 
 local folder = Instance.new("Folder")
 folder.Name = "ClientVfx"
@@ -104,6 +105,7 @@ local function makeTrail(root: BasePart, width: number, color0: Color3, color1: 
 		NumberSequenceKeypoint.new(1, 0.1),
 	})
 	trail.Parent = root
+	return trail
 end
 
 local function makeArcane(spell: SpellDef): BasePart
@@ -133,58 +135,124 @@ local function makeArcane(spell: SpellDef): BasePart
 	return core
 end
 
+-- Fireball: no solid ball. A small white-hot heart hidden inside a flickering
+-- head of flame, with tongues of fire peeling off behind it in world space (so
+-- they stream back as it flies and curl upward), smoke, embers and a faint
+-- heat streak. The light flickers (see fireLights below).
 local function makeFire(spell: SpellDef): BasePart
 	local size = spell.Vfx.Size
-	local core = Particles.part(Enum.PartType.Ball, Vector3.one * size * 0.55, CFrame.identity, SV.FireCore, nil, folder)
+	local F = SV.Flames
+	local core = Particles.part(Enum.PartType.Ball, Vector3.one * size * F.HeartScale, CFrame.identity, SV.FireCore, nil, folder)
 	core.Name = spell.Id
-	local shell = Particles.part(Enum.PartType.Ball, Vector3.one * size, CFrame.identity, SV.FireOuter, nil, folder)
-	shell.Transparency = 0.35
-	shell.Anchored = false
-	shell.Massless = true
-	weld(shell, core)
-	shell.Parent = core
-	makeTrail(core, size * 0.8, SV.FireOuter, SV.FireDeep, SV.TrailLifetime.Fire)
+	core.Transparency = 0.35
+	local streak = makeTrail(core, size * 0.45, SV.FireOuter, SV.FireDeep, SV.TrailLifetime.Fire)
+	streak.Transparency = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0.45),
+		NumberSequenceKeypoint.new(1, 1),
+	})
 	local center = Instance.new("Attachment")
 	center.Parent = core
-	Particles.emitter(center, { -- flames licking off the ball
+	local flameColors = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, SV.FireCore),
+		ColorSequenceKeypoint.new(0.25, SV.FireOuter),
+		ColorSequenceKeypoint.new(0.7, SV.FireDeep),
+		ColorSequenceKeypoint.new(1, SV.Smoke),
+	})
+	local head = Particles.emitter(center, { -- the burning head, locked to the ball
 		Texture = Tex.Fire,
 		Color = ColorSequence.new({
 			ColorSequenceKeypoint.new(0, SV.FireCore),
-			ColorSequenceKeypoint.new(0.4, SV.FireOuter),
+			ColorSequenceKeypoint.new(0.5, SV.FireOuter),
 			ColorSequenceKeypoint.new(1, SV.FireDeep),
 		}),
-		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.9), NumberSequenceKeypoint.new(1, size * 0.2) }),
-		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.1), NumberSequenceKeypoint.new(1, 1) }),
-		Lifetime = NumberRange.new(0.25, 0.45),
-		Speed = NumberRange.new(1, 3),
-		Rate = 90,
-		LightEmission = 0.8,
-		RotSpeed = NumberRange.new(-120, 120),
+		Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, size * 0.7),
+			NumberSequenceKeypoint.new(0.4, size * 1.05),
+			NumberSequenceKeypoint.new(1, size * 0.3),
+		}),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.3),
+			NumberSequenceKeypoint.new(0.2, 0.05),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+		Lifetime = NumberRange.new(0.15, 0.3),
+		Speed = NumberRange.new(0.5, 2),
+		Rate = F.HeadRate,
+		LightEmission = 1,
+		Rotation = NumberRange.new(0, 360),
+		RotSpeed = NumberRange.new(-220, 220),
+		LockedToPart = true,
+		ZOffset = 0.5,
 	})
+	head.Squash = NumberSequence.new(F.Stretch * 0.5)
+	local tongues = Particles.emitter(center, { -- flames peeling off behind it
+		Texture = Tex.Fire,
+		Color = flameColors,
+		Size = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, size * 0.8),
+			NumberSequenceKeypoint.new(0.3, size * 1.0),
+			NumberSequenceKeypoint.new(1, size * 0.15),
+		}),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 0.25),
+			NumberSequenceKeypoint.new(0.15, 0.08),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+		Lifetime = NumberRange.new(F.TongueLifetime * 0.6, F.TongueLifetime),
+		Speed = NumberRange.new(2, 5),
+		SpreadAngle = Vector2.new(30, 30),
+		EmissionDirection = Enum.NormalId.Back,
+		Rate = F.TongueRate,
+		Drag = 3,
+		Acceleration = Vector3.new(0, F.Rise, 0),
+		LightEmission = 0.9,
+		Rotation = NumberRange.new(-20, 20),
+		RotSpeed = NumberRange.new(-90, 90),
+	})
+	tongues.Squash = NumberSequence.new({
+		NumberSequenceKeypoint.new(0, 0),
+		NumberSequenceKeypoint.new(1, F.Stretch),
+	})
+	if F.FireObject then -- Roblox's own fire adds a rising, licking silhouette
+		local fire = Instance.new("Fire")
+		fire.Size = math.max(2, size * 1.4)
+		fire.Heat = F.FireObjectHeat
+		fire.Color = SV.FireOuter
+		fire.SecondaryColor = SV.FireDeep
+		fire.Parent = core
+	end
 	Particles.emitter(center, { -- smoke left hanging behind it
 		Texture = Tex.Smoke,
 		Color = SV.Smoke,
-		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.6), NumberSequenceKeypoint.new(1, size * 1.6) }),
-		Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.5), NumberSequenceKeypoint.new(1, 1) }),
-		Lifetime = NumberRange.new(0.6, 1),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, size * 0.6), NumberSequenceKeypoint.new(1, size * 1.8) }),
+		Transparency = NumberSequence.new({
+			NumberSequenceKeypoint.new(0, 1),
+			NumberSequenceKeypoint.new(0.2, 0.55),
+			NumberSequenceKeypoint.new(1, 1),
+		}),
+		Lifetime = NumberRange.new(0.7, 1.1),
 		Speed = NumberRange.new(0.3, 1),
-		Rate = 25,
-		Acceleration = Vector3.new(0, 2, 0),
+		Rate = 30,
+		Acceleration = Vector3.new(0, 3, 0),
 		RotSpeed = NumberRange.new(-40, 40),
 		LightInfluence = 1,
 	})
 	Particles.emitter(center, { -- embers
 		Texture = Tex.Spark,
 		Color = SV.FireOuter:Lerp(WHITE, 0.3),
-		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.35), NumberSequenceKeypoint.new(1, 0) }),
-		Lifetime = NumberRange.new(0.4, 0.7),
-		Speed = NumberRange.new(3, 7),
-		Rate = 30,
-		Acceleration = Vector3.new(0, -12, 0),
+		Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 0.3), NumberSequenceKeypoint.new(1, 0) }),
+		Lifetime = NumberRange.new(0.4, 0.8),
+		Speed = NumberRange.new(2, 6),
+		Rate = 35,
+		Acceleration = Vector3.new(0, 4, 0),
+		Drag = 1.5,
 		LightEmission = 1,
 	})
 	return core
 end
+
+-- Fireball lights flicker like a real flame.
+local fireLights: { [PointLight]: number } = {}
 
 local function makeBall(spell: SpellDef): BasePart
 	local core = if styleOf(spell) == "Fire" then makeFire(spell) else makeArcane(spell)
@@ -193,6 +261,9 @@ local function makeBall(spell: SpellDef): BasePart
 	light.Range = spell.Vfx.Size * SV.LightRangePerStud
 	light.Brightness = 2.5
 	light.Parent = core
+	if styleOf(spell) == "Fire" then
+		fireLights[light] = math.random() * 100
+	end
 	return core
 end
 
@@ -211,6 +282,9 @@ local function retire(ball: BasePart)
 		if d:IsA("ParticleEmitter") or d:IsA("Trail") then
 			d.Enabled = false
 		elseif d:IsA("PointLight") then
+			d.Enabled = false
+			fireLights[d] = nil
+		elseif d:IsA("Fire") then
 			d.Enabled = false
 		elseif d:IsA("BasePart") then
 			d.Transparency = 1
@@ -395,7 +469,7 @@ function Vfx.predictProjectile(castId: number, spell: SpellDef, origin: Vector3,
 	placeBall(visual, origin)
 	predicted[castId] = visual
 	Vfx.castFlash(origin, spell)
-	Vfx.Cast:Fire(Players.LocalPlayer.UserId, spell.Vfx.Color)
+	Vfx.Cast:Fire(Players.LocalPlayer.UserId, spell.Vfx.Color, spell.Id)
 end
 
 -- A little puff at the cast point (the staff tip area).
@@ -458,7 +532,7 @@ function Vfx.onProjectileSpawned(payload: Types.ProjectileSpawnedPayload, isMine
 		Vfx.castFlash(payload.Origin, spell)
 	end
 	if payload.CasterUserId ~= 0 then
-		Vfx.Cast:Fire(payload.CasterUserId, spell.Vfx.Color)
+		Vfx.Cast:Fire(payload.CasterUserId, spell.Vfx.Color, spell.Id)
 	end
 end
 
@@ -720,6 +794,14 @@ RunService.RenderStepped:Connect(function()
 	end
 	for _, visual in byServerId do
 		stepVisual(visual, character)
+	end
+	local t = os.clock() * SV.Flames.FlickerSpeed
+	for light, seed in fireLights do
+		if light.Parent == nil then
+			fireLights[light] = nil
+		else
+			light.Brightness = 2.5 + 1.4 * math.noise(t, seed)
+		end
 	end
 end)
 

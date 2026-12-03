@@ -98,7 +98,7 @@ local function playLocalEffects(castId: number, spell: SpellDef, aimPoint: Vecto
 		Vfx.predictProjectile(castId, spell, origin, direction)
 	elseif spell.Kind == "Blink" then
 		Vfx.blinkDepart(root.Position, spell.Vfx.Color, character)
-		Vfx.Cast:Fire(player.UserId, spell.Vfx.Color)
+		Vfx.Cast:Fire(player.UserId, spell.Vfx.Color, spell.Id)
 	end
 	-- Ward: the server's bubble appears on everyone's screen, nothing to predict.
 end
@@ -147,13 +147,13 @@ local function onSpellEffect(payload: Types.SpellEffectPayload)
 	if spell.Kind == "Blink" and payload.From and payload.To then
 		if not isMine then
 			Vfx.blinkDepart(payload.From, spell.Vfx.Color, Vfx.characterOf(payload.CasterUserId))
-			Vfx.Cast:Fire(payload.CasterUserId, spell.Vfx.Color)
+			Vfx.Cast:Fire(payload.CasterUserId, spell.Vfx.Color, spell.Id)
 		end
 		Vfx.blinkTravel(payload.From, payload.To, spell.Vfx.Color)
 		Vfx.blinkArrive(payload.To, spell.Vfx.Color)
 	elseif spell.Kind == "Ward" and payload.To then
 		Vfx.wardCast(payload.To, spell.Vfx.Color)
-		Vfx.Cast:Fire(payload.CasterUserId, spell.Vfx.Color)
+		Vfx.Cast:Fire(payload.CasterUserId, spell.Vfx.Color, spell.Id)
 	end
 end
 

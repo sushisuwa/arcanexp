@@ -257,6 +257,188 @@ end
 -- Props, by kind
 ---------------------------------------------------------------------------
 
+local buildRuneCircle: (folder: Instance, ctx: Context, radius: number, at: Vector3?) -> ()
+local buildCandles: (folder: Instance, ctx: Context, x: number, z: number, at: Vector3?) -> ()
+
+-- A frame at a prop's centre with -Z (LookVector) pointing at the room's middle,
+-- so "front" is the face players see. X runs to the right along that face.
+local function facingFrame(ctx: Context, prop: BasePart): CFrame
+	local toCenter = ctx.center - prop.Position
+	toCenter = Vector3.new(toCenter.X, 0, toCenter.Z)
+	-- Snap to the nearest axis: props sit square to the walls.
+	local dir = if math.abs(toCenter.X) > math.abs(toCenter.Z)
+		then Vector3.new(math.sign(toCenter.X), 0, 0)
+		else Vector3.new(0, 0, if toCenter.Z == 0 then 1 else math.sign(toCenter.Z))
+	return CFrame.lookAt(prop.Position, prop.Position + dir)
+end
+
+local BOOK_COLORS = {
+	Color3.fromRGB(120, 34, 38),
+	Color3.fromRGB(38, 58, 112),
+	Color3.fromRGB(36, 86, 58),
+	Color3.fromRGB(112, 78, 40),
+	Color3.fromRGB(70, 40, 90),
+	Color3.fromRGB(150, 120, 70),
+	Color3.fromRGB(60, 46, 38),
+}
+
+-- Shelves along the shelf's long face: boards, side posts, a crown and rows of
+-- book spines in mixed colours, with gaps and the odd leaning book.
+local function dressBookshelf(folder: Instance, ctx: Context, prop: BasePart)
+	local s = prop.Size
+	local width = math.max(s.X, s.Z)
+	local depth = math.min(s.X, s.Z)
+	local frame = facingFrame(ctx, prop)
+	local wood = darken(prop.Color, 0.8)
+	local edge = lighten(prop.Color, 0.08)
+	local B = V.Bookshelf
+	local bottom = -s.Y / 2
+	part(folder, "ShelfCrown", Vector3.new(width + 0.8, 0.6, depth + 0.8), frame * CFrame.new(0, s.Y / 2 + 0.3, 0), wood, Enum.Material.Wood)
+	part(folder, "ShelfPlinth", Vector3.new(width + 0.4, 0.7, depth + 0.4), frame * CFrame.new(0, bottom + 0.35, 0), wood, Enum.Material.Wood)
+	for _, side in { -1, 1 } do
+		part(folder, "ShelfPost", Vector3.new(0.5, s.Y, 0.35), frame * CFrame.new(side * (width / 2 - 0.25), 0, -(depth / 2 + 0.17)), edge, Enum.Material.Wood)
+	end
+	local gap = (s.Y - 1.6) / B.Rows
+	local inner = width / 2 - 0.6
+	for row = 0, B.Rows do
+		local y = bottom + 0.8 + row * gap
+		part(folder, "ShelfBoard", Vector3.new(width - 0.6, 0.25, 0.5), frame * CFrame.new(0, y, -(depth / 2 + 0.25)), edge, Enum.Material.Wood)
+		if row == B.Rows then
+			break
+		end
+		local x = -inner
+		while x < inner - 0.3 do
+			local w = ctx.rng:NextNumber(B.BookWidth[1], B.BookWidth[2])
+			if ctx.rng:NextNumber() < B.GapChance then
+				x += w * 1.5
+				continue
+			end
+			w = math.min(w, inner - x)
+			local h = gap * ctx.rng:NextNumber(0.62, 0.9)
+			local color = BOOK_COLORS[ctx.rng:NextInteger(1, #BOOK_COLORS)]
+			local lean = if ctx.rng:NextNumber() < B.LeanChance then math.rad(ctx.rng:NextNumber(-14, 14)) else 0
+			local book = part(
+				folder,
+				"Book",
+				Vector3.new(w * 0.92, h, 0.55),
+				frame * CFrame.new(x + w / 2, y + 0.125 + h / 2, -(depth / 2 + 0.28)) * CFrame.Angles(0, 0, lean),
+				color,
+				Enum.Material.SmoothPlastic
+			)
+			book.CastShadow = false
+			if h > gap * 0.75 then -- a gilt band on the taller spines
+				local band = part(folder, "BookBand", Vector3.new(w * 0.94, 0.12, 0.57), book.CFrame * CFrame.new(0, h * 0.3, 0), Visuals.Gear.Brass, Enum.Material.Metal)
+				band.CastShadow = false
+			end
+			x += w
+		end
+	end
+end
+
+-- A tabletop overhang, an open book with a ribbon, a scroll and candles.
+local function dressReadingTable(folder: Instance, ctx: Context, prop: BasePart)
+	local s = prop.Size
+	local top = prop.Position + Vector3.new(0, s.Y / 2, 0)
+	local wood = darken(prop.Color, 0.85)
+	part(folder, "TableTop", Vector3.new(s.X + 0.8, 0.35, s.Z + 0.8), CFrame.new(top + Vector3.new(0, 0.17, 0)), wood, Enum.Material.Wood)
+	part(folder, "TableSkirt", Vector3.new(s.X + 0.4, 0.5, s.Z + 0.4), CFrame.new(top - Vector3.new(0, 0.25, 0)), darken(prop.Color, 0.7), Enum.Material.Wood)
+	local deskTop = top + Vector3.new(0, 0.35, 0)
+	local paper = Color3.fromRGB(232, 220, 190)
+	for _, side in { -1, 1 } do
+		local page = part(folder, "OpenBookPage", Vector3.new(1.1, 0.08, 1.4), CFrame.new(deskTop + Vector3.new(side * 0.55, 0.1, 0)) * CFrame.Angles(0, 0, math.rad(side * 8)), paper, Enum.Material.SmoothPlastic)
+		page.CastShadow = false
+	end
+	part(folder, "OpenBookCover", Vector3.new(2.4, 0.06, 1.55), CFrame.new(deskTop + Vector3.new(0, 0.03, 0)), Color3.fromRGB(110, 30, 36), Enum.Material.Fabric)
+	part(folder, "OpenBookRibbon", Vector3.new(0.12, 0.04, 1.2), CFrame.new(deskTop + Vector3.new(0.1, 0.12, 0.9)), Color3.fromRGB(200, 160, 60), Enum.Material.Fabric)
+	local scroll = cylinder(folder, "Scroll", 1.6, 0.35, CFrame.new(deskTop + Vector3.new(-2.6, 0.18, 0.8)) * CFrame.Angles(0, 0, math.rad(90)) * CFrame.Angles(0, math.rad(20), 0), paper, Enum.Material.SmoothPlastic)
+	scroll.CastShadow = false
+	buildCandles(folder, ctx, 2.8, -0.9, deskTop)
+end
+
+-- A stepped base, brass band, capstone and a velvet cushion on top.
+local function dressPedestal(folder: Instance, prop: BasePart)
+	local s = prop.Size
+	local bottom = prop.Position - Vector3.new(0, s.Y / 2, 0)
+	local top = prop.Position + Vector3.new(0, s.Y / 2, 0)
+	local stone = darken(prop.Color, 0.75)
+	part(folder, "PedestalBase", Vector3.new(s.X + 1.4, 0.6, s.Z + 1.4), CFrame.new(bottom + Vector3.new(0, 0.3, 0)), stone, Enum.Material.Marble)
+	part(folder, "PedestalStep", Vector3.new(s.X + 0.7, 0.5, s.Z + 0.7), CFrame.new(bottom + Vector3.new(0, 0.85, 0)), prop.Color, Enum.Material.Marble)
+	part(folder, "PedestalBand", Vector3.new(s.X + 0.15, 0.3, s.Z + 0.15), CFrame.new(prop.Position + Vector3.new(0, 0.4, 0)), Visuals.Gear.Brass, Enum.Material.Metal)
+	part(folder, "PedestalCap", Vector3.new(s.X + 0.8, 0.45, s.Z + 0.8), CFrame.new(top + Vector3.new(0, 0.22, 0)), stone, Enum.Material.Marble)
+	local cushion = part(folder, "PedestalCushion", Vector3.new(s.X - 0.4, 0.45, s.Z - 0.4), CFrame.new(top + Vector3.new(0, 0.66, 0)), Color3.fromRGB(120, 24, 40), Enum.Material.Fabric)
+	cushion.CastShadow = false
+	for _, corner in { Vector3.new(1, 0, 1), Vector3.new(-1, 0, 1), Vector3.new(1, 0, -1), Vector3.new(-1, 0, -1) } do
+		local tassel = part(folder, "Tassel", Vector3.new(0.2, 0.4, 0.2), CFrame.new(top + Vector3.new(0, 0.5, 0) + corner * ((s.X - 0.4) / 2)), Visuals.Gear.Brass, Enum.Material.Fabric)
+		tassel.CastShadow = false
+	end
+end
+
+-- Glowing runes carved into every face, a rough capstone and stones at the foot.
+local function dressStandingStone(folder: Instance, ctx: Context, prop: BasePart)
+	local s = prop.Size
+	local accent = V.RingAccent[ctx.cell.ring] or WHITE
+	local stone = darken(prop.Color, 0.85)
+	part(folder, "StoneCap", Vector3.new(s.X + 0.5, 0.8, s.Z + 0.3), prop.CFrame * CFrame.new(0, s.Y / 2 + 0.3, 0) * CFrame.Angles(math.rad(4), 0, math.rad(-6)), stone, Enum.Material.Rock)
+	for i = 0, 3 do
+		local face = CFrame.new(prop.Position) * CFrame.Angles(0, math.rad(90 * i), 0) * CFrame.new(0, 0, -(s.Z / 2 + 0.03))
+		for j, y in { 1.6, 0.2, -1.3 } do
+			local w = if j == 2 then 1.1 else 0.6
+			local glyph = part(folder, "StoneRune", Vector3.new(w, 0.22, 0.06), face * CFrame.new(0, y, 0) * CFrame.Angles(0, 0, math.rad(if j == 2 then 0 else 45)), accent, Enum.Material.Neon)
+			glyph.CastShadow = false
+		end
+		local stroke = part(folder, "StoneRune", Vector3.new(0.2, 2.6, 0.06), face * CFrame.new(0, 0.2, 0), accent, Enum.Material.Neon)
+		stroke.Transparency = 0.3
+		stroke.CastShadow = false
+	end
+	local foot = prop.Position - Vector3.new(0, s.Y / 2, 0)
+	for _ = 1, 4 do
+		local angle = ctx.rng:NextNumber(0, math.pi * 2)
+		local r = s.X / 2 + ctx.rng:NextNumber(0.4, 1.2)
+		local size = ctx.rng:NextNumber(0.6, 1.2)
+		part(folder, "FootStone", Vector3.new(size, size * 0.6, size * 0.8), CFrame.new(foot + Vector3.new(math.cos(angle) * r, size * 0.3, math.sin(angle) * r)) * CFrame.Angles(0, angle, math.rad(ctx.rng:NextNumber(-15, 15))), stone, Enum.Material.Rock)
+	end
+	local glow = part(folder, "StoneGlow", Vector3.new(0.2, 0.2, 0.2), CFrame.new(prop.Position), accent, Enum.Material.SmoothPlastic)
+	glow.Transparency = 1
+	light(glow, accent, 10, 0.7, false)
+end
+
+-- Broken blocks and slabs scattered round the heap.
+local function dressRubblePile(folder: Instance, ctx: Context, prop: BasePart)
+	local s = prop.Size
+	local foot = prop.Position - Vector3.new(0, s.Y / 2, 0)
+	for i = 1, 8 do
+		local angle = ctx.rng:NextNumber(0, math.pi * 2)
+		local rx, rz = s.X / 2 * ctx.rng:NextNumber(0.6, 1.15), s.Z / 2 * ctx.rng:NextNumber(0.6, 1.15)
+		local size = Vector3.new(ctx.rng:NextNumber(1, 2.6), ctx.rng:NextNumber(0.6, 1.6), ctx.rng:NextNumber(1, 2.2))
+		local height = if i <= 3 then ctx.rng:NextNumber(s.Y * 0.4, s.Y * 0.9) else size.Y / 2
+		part(
+			folder,
+			"RubbleChunk",
+			size,
+			CFrame.new(foot + Vector3.new(math.cos(angle) * rx, height, math.sin(angle) * rz))
+				* CFrame.Angles(math.rad(ctx.rng:NextNumber(-25, 25)), angle, math.rad(ctx.rng:NextNumber(-25, 25))),
+			darken(ctx.wallColor, ctx.rng:NextNumber(0.75, 1)),
+			Enum.Material.Slate
+		)
+	end
+end
+
+-- The Sanctum dais: a lower step, a brass edge and a big rune circle on top.
+local function dressDais(folder: Instance, ctx: Context, prop: BasePart)
+	local s = prop.Size
+	local bottom = prop.Position - Vector3.new(0, s.Y / 2, 0)
+	local top = prop.Position + Vector3.new(0, s.Y / 2, 0)
+	part(folder, "DaisStep", Vector3.new(s.X + 3, 0.6, s.Z + 3), CFrame.new(bottom + Vector3.new(0, 0.3, 0)), darken(prop.Color, 0.8), Enum.Material.Marble)
+	for _, side in { -1, 1 } do
+		part(folder, "DaisEdge", Vector3.new(s.X + 0.3, 0.3, 0.3), CFrame.new(top + Vector3.new(0, -0.1, side * s.Z / 2)), Visuals.Gear.Brass, Enum.Material.Metal)
+		part(folder, "DaisEdge", Vector3.new(0.3, 0.3, s.Z + 0.3), CFrame.new(top + Vector3.new(side * s.X / 2, -0.1, 0)), Visuals.Gear.Brass, Enum.Material.Metal)
+	end
+	buildRuneCircle(folder, ctx, math.min(s.X, s.Z) * 0.4, top)
+	for _, corner in { { 1, 1 }, { -1, 1 }, { 1, -1 }, { -1, -1 } } do
+		buildCandles(folder, ctx, corner[1] * (s.X / 2 - 1.6), corner[2] * (s.Z / 2 - 1.6), top)
+	end
+end
+
 local function dressPillar(folder: Instance, prop: BasePart, trim: Color3, ceiling: number, broken: boolean)
 	local size = prop.Size
 	local w = math.max(size.X, size.Z)
@@ -305,6 +487,18 @@ local function dressProps(folder: Instance, ctx: Context)
 		elseif prop.Name == "LowWall" then
 			local s = prop.Size
 			part(folder, "Capstone", Vector3.new(s.X + 0.6, 0.5, s.Z + 0.6), prop.CFrame * CFrame.new(0, s.Y / 2 + 0.2, 0), trim, Enum.Material.Slate)
+		elseif prop.Name == "Bookshelf" then
+			dressBookshelf(folder, ctx, prop)
+		elseif prop.Name == "ReadingTable" then
+			dressReadingTable(folder, ctx, prop)
+		elseif prop.Name == "Pedestal" then
+			dressPedestal(folder, prop)
+		elseif prop.Name == "StandingStone" then
+			dressStandingStone(folder, ctx, prop)
+		elseif prop.Name == "RubblePile" then
+			dressRubblePile(folder, ctx, prop)
+		elseif prop.Name == "Dais" then
+			dressDais(folder, ctx, prop)
 		end
 	end
 end
@@ -327,9 +521,9 @@ local function buildBrazier(folder: Instance, ctx: Context, x: number, z: number
 	light(flame, V.TorchLight, V.BrazierRange, V.BrazierBrightness, true)
 end
 
-local function buildRuneCircle(folder: Instance, ctx: Context, radius: number)
+function buildRuneCircle(folder: Instance, ctx: Context, radius: number, at: Vector3?)
 	local accent = V.RingAccent[ctx.cell.ring] or WHITE
-	local at = ctx.center
+	local at = at or ctx.center
 	local function disc(name: string, diameter: number, height: number, color: Color3, material: Enum.Material, transparency: number)
 		local d = cylinder(folder, name, 0.04, diameter, CFrame.new(at + Vector3.new(0, height, 0)), color, material)
 		d.Transparency = transparency
@@ -359,8 +553,8 @@ local function buildRuneCircle(folder: Instance, ctx: Context, radius: number)
 	light(core, accent, radius * 2, 0.6, false)
 end
 
-local function buildCandles(folder: Instance, ctx: Context, x: number, z: number)
-	local base = ctx.center + Vector3.new(x, 0, z)
+function buildCandles(folder: Instance, ctx: Context, x: number, z: number, at: Vector3?)
+	local base = (at or ctx.center) + Vector3.new(x, 0, z)
 	local wax = Color3.fromRGB(236, 226, 200)
 	local puddle = cylinder(folder, "WaxPuddle", 0.06, 2.2, CFrame.new(base + Vector3.new(0, 0.03, 0)), wax, Enum.Material.SmoothPlastic)
 	puddle.CastShadow = false

@@ -41,6 +41,18 @@ Visuals.Spells = {
 	FireOuter = Color3.fromRGB(255, 120, 30),
 	FireDeep = Color3.fromRGB(150, 30, 10),
 	Smoke = Color3.fromRGB(40, 36, 38),
+	-- Fireball in flight: real-looking flames instead of a glowing ball.
+	Flames = {
+		HeartScale = 0.4, -- white-hot centre, as a fraction of the spell size
+		HeadRate = 110, -- flame particles per second around the head
+		TongueRate = 220, -- flames peeling off behind it per second
+		TongueLifetime = 0.5,
+		Rise = 7, -- studs/s^2 the trailing flames curl upward
+		Stretch = -0.6, -- ParticleEmitter Squash: negative makes flames tall and thin
+		FireObject = true, -- also add Roblox's built-in Fire
+		FireObjectHeat = 6,
+		FlickerSpeed = 9,
+	},
 }
 
 -- Staff and robe added to every character on every client (cosmetic only).
@@ -86,11 +98,25 @@ Visuals.Rooms = {
 	BrazierBrightness = 1.8,
 	-- Extra dressing per template id (studs from room centre, like Config/Rooms props).
 	-- Keep these off doorways (the x = 0 and z = 0 lanes) and loot/enemy spots.
+	-- Library shelves: rows of book spines on the face toward the room.
+	Bookshelf = {
+		Rows = 4,
+		BookWidth = { 0.45, 0.9 },
+		GapChance = 0.08,
+		LeanChance = 0.12,
+	},
 	Templates = {
 		Chamber_Pillars = {
 			Braziers = { { 17, 17 }, { -17, -17 } },
 			RuneCircle = 7, -- radius
 			Candles = { { 18, -18 }, { -18, 18 } },
+		},
+		Vault_Pedestals = {
+			Braziers = { { 17, 17 }, { -17, -17 } },
+			Candles = { { -17, 17 } },
+		},
+		Waystone_Circle = {
+			RuneCircle = 9,
 		},
 	} :: { [string]: { Braziers: { { number } }?, RuneCircle: number?, Candles: { { number } }? } },
 }
@@ -127,6 +153,79 @@ Visuals.RuinLighting = {
 	FadeSeconds = 1.2,
 	-- The camera counts as "in the ruin" below this height above the ruin floor.
 	CeilingMargin = 30,
+}
+
+-- Code-driven wizard animation (client, WizardAnimController). Poses are joint
+-- rotations in degrees {pitch X, yaw Y, roll Z} layered on top of Roblox's own
+-- walk/idle animations, so no animation assets need uploading.
+-- Signs (R15): +X on a shoulder raises the arm forward, +X on Waist leans back,
+-- +Y on Waist turns the right shoulder forward, +Z on RShoulder swings the arm out.
+-- R6 rigs only get the shoulder pitch.
+export type JointAngles = { number }
+export type Pose = { [string]: JointAngles }
+export type PoseStep = { Pose: string, Delay: number, In: number, Hold: number, Out: number }
+Visuals.Animations = {
+	Enabled = true,
+	-- Always on: the elbow bent a little to carry the staff. The wrist tips the staff
+	-- forward a little more than the elbow lifts it, so the crystal stays below the
+	-- crosshair (a bigger bend lifts it right onto it; checked in Studio).
+	Hold = { RElbow = { 16, 0, 0 }, RWrist = { -26, 0, 0 } } :: Pose,
+	Poses = {
+		Thrust = { -- Arcane Bolt: jab the staff at the target
+			RShoulder = { 80, 0, -10 },
+			RElbow = { 5, 0, 0 },
+			RWrist = { -45, 0, 0 },
+			Waist = { -4, 18, 0 },
+			Neck = { 0, -12, 0 },
+		},
+		Windup = { -- Fireball, part 1: staff back over the shoulder
+			RShoulder = { 150, 0, -15 },
+			RElbow = { 40, 0, 0 },
+			LShoulder = { 40, 0, -10 },
+			Waist = { 8, -14, 0 },
+			Neck = { -6, 10, 0 },
+		},
+		Hurl = { -- Fireball, part 2: throw it forward with both hands
+			RShoulder = { 88, 0, -5 },
+			RWrist = { -50, 0, 0 },
+			LShoulder = { 65, 0, 15 },
+			LElbow = { 30, 0, 0 },
+			Waist = { -14, 20, 0 },
+			Neck = { 8, -16, 0 },
+		},
+		Dash = { -- Blink: lean into the jump, arms swept back
+			RShoulder = { -40, 0, 8 },
+			LShoulder = { -40, 0, -8 },
+			Waist = { -22, 0, 0 },
+			Neck = { 14, 0, 0 },
+		},
+		Guard = { -- Ward: staff and free hand raised in front
+			RShoulder = { 120, 0, -25 },
+			RElbow = { 30, 0, 0 },
+			RWrist = { -40, 0, 0 },
+			LShoulder = { 110, 0, 25 },
+			LElbow = { 40, 0, 0 },
+			Waist = { 6, 0, 0 },
+			Neck = { 8, 0, 0 },
+		},
+		Flinch = { -- taking damage
+			RShoulder = { -15, 0, 6 },
+			LShoulder = { -15, 0, -6 },
+			Waist = { 12, 0, 0 },
+			Neck = { -10, 0, 0 },
+		},
+	} :: { [string]: Pose },
+	-- Which poses each spell plays, and when (seconds).
+	Casts = {
+		ArcaneBolt = { { Pose = "Thrust", Delay = 0, In = 0.06, Hold = 0.08, Out = 0.22 } },
+		Fireball = {
+			{ Pose = "Windup", Delay = 0, In = 0.1, Hold = 0.03, Out = 0.12 },
+			{ Pose = "Hurl", Delay = 0.1, In = 0.08, Hold = 0.15, Out = 0.35 },
+		},
+		Blink = { { Pose = "Dash", Delay = 0, In = 0.05, Hold = 0.12, Out = 0.3 } },
+		Ward = { { Pose = "Guard", Delay = 0, In = 0.12, Hold = 0.45, Out = 0.35 } },
+	} :: { [string]: { PoseStep } },
+	Flinch = { Pose = "Flinch", Delay = 0, In = 0.05, Hold = 0.05, Out = 0.25 } :: PoseStep,
 }
 
 return Visuals

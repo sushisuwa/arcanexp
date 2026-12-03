@@ -204,7 +204,7 @@ local function equip(p: Player, character: Model)
 end
 
 -- The caster's staff crystal takes the spell's colour and flares.
-local function onCast(userId: number, color: Color3)
+local function onCast(userId: number, color: Color3, _spellId: string)
 	local gear = gearByUserId[userId]
 	if not (gear and gear.Model.Parent) then
 		return
