@@ -24,6 +24,11 @@ local REMOTE_EVENTS: { string } = {
 	"ChannelEvent", -- S->owner (MatchTypes.ChannelEventPayload)
 	"RaidResult", -- S->owner (MatchTypes.RaidResultPayload): your run just ended
 	"RoundResults", -- S->all (MatchTypes.RoundResultsPayload): everyone's runs, at round end
+
+	-- Death, PvP and page theft (DeathService / DeathController, BodyLootController)
+	"BodyLoot", -- S->viewer (DeathTypes.BodyLootPayload): a dead wizard's loot bag
+	"BodyAction", -- C->S (action: "Take" | "TakeAll" | "Close", bodyId: number, index: number?)
+	"DeathNotice", -- S->owner (DeathTypes.DeathNoticePayload): downs, revives, torn pages
 }
 
 local FOLDER_NAME = "Remotes"

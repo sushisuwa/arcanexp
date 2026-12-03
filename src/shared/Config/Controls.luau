@@ -12,6 +12,9 @@ Controls.CastKeys = {
 	Enum.KeyCode.Four,
 } :: { Enum.KeyCode }
 
+-- GUESS (milestone 7): key 5 casts the Spell Page readied in your bag.
+Controls.PageCastKey = Enum.KeyCode.Five
+
 Controls.Interact = Enum.KeyCode.F -- DOC: loot, revive, channel (later milestones)
 Controls.ToggleBag = Enum.KeyCode.Tab -- DOC: bag (milestone 4)
 

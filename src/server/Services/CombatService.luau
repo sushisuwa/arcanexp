@@ -19,6 +19,13 @@
 --   CombatService:IsRagdolled(character) -> boolean
 --   CombatService:SetLoadout(player, { spellId })              -- TowerService (milestone 8)
 --   CombatService:GetMana(player) -> number?
+--   CombatService:GetLoadout(player) -> { spellId }
+--   Milestone 7 (DeathService):
+--   CombatService:SetDownHandler(handler)       -- lethal hits on wizards with a squadmate down them
+--   CombatService:SetPvPEnabled(enabled)        -- PvE raids (MatchService)
+--   CombatService:SetPageSource(source)         -- slot 5 casts the readied Spell Page
+--   CombatService:KnockDown(character) / StandUp(character)  -- downed ragdoll and revive
+--   CombatService:IsWizard(model), SquadOf(model), IsFriendly(a, b)
 --   Signals: SpellCast(player, spellId), Damaged(character, amount, source), Killed(character, source)
 --   (SpellCast is the hook for cancelling extraction channels and spawn protection.)
 
@@ -30,6 +37,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Signal = require(ReplicatedStorage.Shared.Signal)
 local SpellMath = require(ReplicatedStorage.Shared.SpellMath)
 local SpellsConfig = require(ReplicatedStorage.Shared.Config.Spells)
+local DeathConfig = require(ReplicatedStorage.Shared.Config.Death)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local Combat = script.Parent.Parent.Combat
@@ -46,6 +54,15 @@ type CastRejectReason = Types.CastRejectReason
 type WizardState = WizardState.WizardState
 
 local MAX_CAST_ID = 2 ^ 31
+local PAGE_SLOT = DeathConfig.Pages.Slot
+
+-- Where slot 5's spell comes from: the caster's readied Spell Page (DeathService).
+-- Get returns the page's spell id (nil = no page); Spend uses one charge after a cast.
+export type PageSource = {
+	Get: (player: Player) -> string?,
+	Spend: (player: Player) -> (),
+}
+local pageSource: PageSource? = nil
 
 local CombatService = {
 	Priority = 0,
@@ -102,6 +119,7 @@ end
 local function clearCooldowns(player: Player)
 	for spellId in SpellsConfig.Definitions do
 		player:SetAttribute(`CD_{spellId}`, nil)
+		player:SetAttribute(`CD_{WizardState.pageCooldownKey(spellId)}`, nil)
 	end
 end
 
@@ -207,7 +225,7 @@ local function onCastRequest(player: Player, slot: unknown, aimPoint: unknown, c
 		type(slot) ~= "number"
 		or slot ~= math.floor(slot)
 		or slot < 1
-		or slot > SpellsConfig.SlotCount
+		or (slot > SpellsConfig.SlotCount and slot ~= PAGE_SLOT)
 		or typeof(aimPoint) ~= "Vector3"
 	then
 		reject(player, castId, "BadRequest")
@@ -235,20 +253,49 @@ local function onCastRequest(player: Player, slot: unknown, aimPoint: unknown, c
 		return
 	end
 
-	local spell = WizardState.spellInSlot(state, slot)
+	local fromPage = slot == PAGE_SLOT
+	local spell: SpellDef?
+	if fromPage then
+		local spellId = if pageSource then pageSource.Get(player) else nil
+		spell = if spellId then SpellsConfig.get(spellId) else nil
+	else
+		spell = WizardState.spellInSlot(state, slot)
+	end
 	if not spell then
 		reject(player, castId, "EmptySlot")
 		return
 	end
-	local ok, reason = WizardState.canCast(state, spell, t)
-	if not ok then
-		reject(player, castId, reason or "BadRequest")
-		return
-	end
 
-	WizardState.commitCast(state, spell, t)
-	pushMana(player, state)
-	pushCooldown(player, spell.Id, state.Cooldowns[spell.Id])
+	if fromPage then
+		-- A Spell Page: its charges pay for it (Config/Death.Pages).
+		local key = if DeathConfig.Pages.OwnCooldown then WizardState.pageCooldownKey(spell.Id) else spell.Id
+		local ok, reason = WizardState.canCastPage(state, spell, t, key)
+		if ok and DeathConfig.Pages.UsesMana and state.Mana < spell.ManaCost then
+			ok, reason = false, "NoMana"
+		end
+		if not ok then
+			reject(player, castId, reason or "BadRequest")
+			return
+		end
+		WizardState.commitPageCast(state, spell, t, key)
+		if DeathConfig.Pages.UsesMana then
+			WizardState.restoreMana(state, -spell.ManaCost)
+			pushMana(player, state)
+		end
+		pushCooldown(player, key, state.Cooldowns[key])
+		if pageSource then
+			pageSource.Spend(player)
+		end
+	else
+		local ok, reason = WizardState.canCast(state, spell, t)
+		if not ok then
+			reject(player, castId, reason or "BadRequest")
+			return
+		end
+		WizardState.commitCast(state, spell, t)
+		pushMana(player, state)
+		pushCooldown(player, spell.Id, state.Cooldowns[spell.Id])
+	end
 
 	aim = SpellMath.clampAimPoint(root.Position, aim, SpellsConfig.Casting.MaxAimDistance)
 	resolveSpell(player, character, root, spell, aim, castId)
@@ -336,6 +383,59 @@ end
 function CombatService:GetMana(player: Player): number?
 	local state = states[player]
 	return if state then state.Mana else nil
+end
+
+-- The spells in a wizard's 4 slots right now ("" = empty slot).
+function CombatService:GetLoadout(player: Player): { string }
+	local state = states[player]
+	if state then
+		return table.clone(state.Loadout)
+	end
+	local loadout: { string } = {}
+	for slot = 1, SpellsConfig.SlotCount do
+		loadout[slot] = SpellsConfig.DefaultLoadout[slot] or ""
+	end
+	return loadout
+end
+
+-- Milestone 7 hooks ----------------------------------------------------------
+
+function CombatService:SetDownHandler(handler: Damage.DownHandler?)
+	Damage.setDownHandler(handler)
+end
+
+function CombatService:SetPvPEnabled(enabled: boolean)
+	Damage.setPvPEnabled(enabled)
+end
+
+function CombatService:IsPvPEnabled(): boolean
+	return Damage.isPvPEnabled()
+end
+
+function CombatService:SetPageSource(source: PageSource?)
+	pageSource = source
+end
+
+-- Downed: the body goes limp until StandUp (wards don't stop it).
+function CombatService:KnockDown(character: Model)
+	Ward.clear(character)
+	Ragdoll.apply(character, 0, nil, true)
+end
+
+function CombatService:StandUp(character: Model)
+	Ragdoll.release(character)
+end
+
+function CombatService:IsWizard(model: Model): boolean
+	return Damage.isWizard(model)
+end
+
+function CombatService:SquadOf(model: Model): string?
+	return Damage.squadOf(model)
+end
+
+function CombatService:IsFriendly(a: Model, b: Model): boolean
+	return Damage.isFriendly(a, b)
 end
 
 return CombatService

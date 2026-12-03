@@ -28,9 +28,9 @@ Items.Definitions = {
 		Kind = "SpellPage",
 		DisplayName = "Spell Page",
 		MaxStack = 1, -- DOC
-		Usable = false, -- DOC says castable from the bag; that arrives with page theft (milestone 7)
+		Usable = true, -- DOC: castable from the bag. Use readies it; key 5 casts it (DeathService)
 		Color = Color3.fromRGB(236, 224, 190),
-		Description = "A spell with 3 charges. Study it in the Tower to learn it.",
+		Description = "A spell with 3 charges. Use readies it, then press 5 to cast. Extract it to study in the Tower.",
 	},
 	AetherShards = {
 		Kind = "AetherShards",
@@ -118,8 +118,8 @@ Items.Pickup = {
 	DropForward = 3, -- GUESS: studs in front of you a dropped item lands
 }
 
--- DOC: dying loses everything in the bag. Dropping it as a loot bag on the body
--- is milestone 7; until then the bag is simply emptied on death.
+-- DOC: dying loses everything in the bag. LootService empties it on death and
+-- fires BagLost; DeathService drops those items as a loot bag beside the body.
 Items.ClearBagOnDeath = true
 
 function Items.get(kind: string): ItemDef?

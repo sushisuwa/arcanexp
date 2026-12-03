@@ -24,6 +24,16 @@
 --   ServerScriptService.ArcaneServerDebug:Invoke("extract", player, exitKind)  (force an extraction)
 --   ServerScriptService.ArcaneServerDebug:Invoke("stash", player)  -> { BagItem }
 --   ServerScriptService.ArcaneServerDebug:Invoke("raidTime")      -> raid-clock seconds
+-- Death, PvP and page theft (milestone 7):
+--   ServerScriptService.ArcaneServerDebug:Invoke("spawnWizard", floorPoint, squadOf, items?)
+--     (a stand-in second wizard; squadOf = a Player to join their squad, or a squad
+--      id string such as "rival"; items = { BagItem } it drops when it dies)
+--   ServerScriptService.ArcaneServerDebug:Invoke("bodies")        -> bodies and their bags
+--   ServerScriptService.ArcaneServerDebug:Invoke("downed")        -> who is down and for how long
+--   ServerScriptService.ArcaneServerDebug:Invoke("revive", character)
+--   ServerScriptService.ArcaneServerDebug:Invoke("protect", player)  (spawn protection now)
+--   ServerScriptService.ArcaneServerDebug:Invoke("raidMode", "PvP" | "PvE")
+--   ServerScriptService.ArcaneServerDebug:Invoke("squad", player, squadId)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -39,6 +49,51 @@ local EnemyService = require(script.Parent.EnemyService)
 local MatchService = require(script.Parent.MatchService)
 local ExtractionService = require(script.Parent.ExtractionService)
 local RuinService = require(script.Parent.RuinService)
+local DeathService = require(script.Parent.DeathService)
+
+local Players = game:GetService("Players")
+local CollectionService = game:GetService("CollectionService")
+
+-- A stand-in for a second player: an R15 wizard the death rules treat like one.
+local function spawnStandIn(floorPoint: Vector3, squadOf: any, items: any): Model?
+	local description = Instance.new("HumanoidDescription")
+	local skin = Color3.fromRGB(234, 184, 146)
+	description.HeadColor = skin
+	description.LeftArmColor = skin
+	description.RightArmColor = skin
+	description.TorsoColor = Color3.fromRGB(60, 40, 110)
+	description.LeftLegColor = Color3.fromRGB(40, 30, 60)
+	description.RightLegColor = Color3.fromRGB(40, 30, 60)
+	local ok, model = pcall(function()
+		return Players:CreateHumanoidModelFromDescription(description, Enum.HumanoidRigType.R15)
+	end)
+	if not (ok and model) then
+		warn(`[Debug] couldn't build a stand-in wizard: {model}`)
+		return nil
+	end
+	local squad = if typeof(squadOf) == "Instance" and squadOf:IsA("Player") then squadOf:GetAttribute("SquadId") else squadOf
+	local rival = squad == nil or (typeof(squadOf) ~= "Instance")
+	model.Name = if rival then "Rival Wizard" else "Squadmate"
+	model:SetAttribute("Wizard", true)
+	model:SetAttribute("DisplayName", model.Name)
+	model:SetAttribute("SquadId", if type(squad) == "string" then squad else "rival")
+	model:SetAttribute("Loadout", table.concat(SpellsConfig.DefaultLoadout, ","))
+	local humanoid = model:FindFirstChildOfClass("Humanoid")
+	if humanoid then
+		humanoid.MaxHealth = SpellsConfig.Health.Max
+		humanoid.Health = SpellsConfig.Health.Max
+		humanoid.RequiresNeck = false
+		humanoid.BreakJointsOnDeath = false
+		humanoid.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.Viewer
+	end
+	model:PivotTo(CFrame.new(floorPoint + Vector3.new(0, 3, 0)))
+	model.Parent = workspace
+	if type(items) == "table" then
+		DeathService:SetStandInBag(model, items)
+	end
+	CollectionService:AddTag(model, "StandInWizard")
+	return model
+end
 
 local DebugService = {
 	Priority = 100,
@@ -94,6 +149,22 @@ function DebugService:Start()
 			return ExtractionService:GetStash(a)
 		elseif command == "raidTime" then
 			return RuinService:GetRaidTime()
+		elseif command == "spawnWizard" and typeof(a) == "Vector3" then
+			return spawnStandIn(a, b, c)
+		elseif command == "bodies" then
+			return DeathService:GetBodies()
+		elseif command == "downed" then
+			return DeathService:GetDowned()
+		elseif command == "revive" and typeof(a) == "Instance" and a:IsA("Model") then
+			return DeathService:ForceRevive(a)
+		elseif command == "protect" and isPlayer then
+			DeathService:Protect(a)
+			return true
+		elseif command == "raidMode" and type(a) == "string" then
+			return MatchService:SetRaidMode(a :: any)
+		elseif command == "squad" and isPlayer and type(b) == "string" then
+			a:SetAttribute("SquadId", b)
+			return true
 		elseif command == "damage" and typeof(a) == "Instance" and a:IsA("Model") and type(b) == "number" then
 			return CombatService:ApplyDamage(a, b, { Kind = "Script" })
 		elseif command == "npcCast" and typeof(a) == "Instance" and a:IsA("Model") and type(b) == "string" and typeof(c) == "Vector3" then

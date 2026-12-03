@@ -437,6 +437,8 @@ refreshPanel = function()
 		end
 		detailText.Text = lines
 		useButton.Visible = def ~= nil and def.Usable
+		-- Spell Pages aren't used up: Use readies one for key 5 (milestone 7).
+		useButton.Text = if item.Kind == "SpellPage" then "Ready (key 5)" else "Use"
 		dropButton.Visible = true
 	else
 		detailName.Text = if used == 0 then "Empty" else "Select an item"
@@ -532,6 +534,13 @@ function BagController:SetOpen(open: boolean)
 end
 
 -- Same as pressing the panel's buttons; used by playtest scripts.
+-- A one-line toast above the HUD (other controllers use it for their notices).
+function BagController:Toast(message: string, color: Color3?)
+	if toastList then
+		toast(message, color or COLORS.Text)
+	end
+end
+
 function BagController:Request(action: LootTypes.BagActionKind, slot: number?)
 	bagAction:FireServer(action, slot)
 end

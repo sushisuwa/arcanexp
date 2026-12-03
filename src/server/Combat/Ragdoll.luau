@@ -141,6 +141,9 @@ local function standUp(character: Model, token: number)
 	if not (humanoid and rig and root) or humanoid.Health <= 0 or not character.Parent then
 		return -- dead bodies stay limp
 	end
+	if character:GetAttribute("Downed") == true then
+		return -- downed wizards stay down until revived (Ragdoll.release)
+	end
 
 	for _, joint in rig.Joints do
 		joint.Socket.Enabled = false
@@ -236,6 +239,17 @@ function Ragdoll.apply(character: Model, duration: number, velocity: Vector3?, p
 	if not permanent then
 		task.delay(duration, standUp, character, token)
 	end
+end
+
+-- Stands a ragdolled body up now, cancelling any pending get-up (a revive).
+-- Clear the "Downed" attribute first, or the body stays down.
+function Ragdoll.release(character: Model)
+	if not Ragdoll.isRagdolled(character) then
+		return
+	end
+	local token = (tokens[character] or 0) + 1
+	tokens[character] = token
+	standUp(character, token)
 end
 
 return Ragdoll

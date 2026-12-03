@@ -11,6 +11,7 @@ local Net = require(ReplicatedStorage.Shared.Net)
 local Signal = require(ReplicatedStorage.Shared.Signal)
 local SpellMath = require(ReplicatedStorage.Shared.SpellMath)
 local SpellsConfig = require(ReplicatedStorage.Shared.Config.Spells)
+local DeathConfig = require(ReplicatedStorage.Shared.Config.Death)
 local Types = require(ReplicatedStorage.Shared.Types)
 
 local Client = script.Parent.Parent
@@ -23,6 +24,9 @@ type CastRejectReason = Types.CastRejectReason
 
 local player = Players.LocalPlayer
 
+-- Slot 5 casts the readied Spell Page from the bag (milestone 7).
+local PAGE_SLOT = DeathConfig.Pages.Slot
+
 local SpellController = {
 	Priority = 0,
 	-- (slot, reason) when a cast is refused locally or by the server; the HUD flashes the slot.
@@ -30,7 +34,7 @@ local SpellController = {
 }
 
 local nextCastId = 0
-local pending: { [number]: { Slot: number, SpellId: string } } = {}
+local pending: { [number]: { Slot: number, SpellId: string, Key: string } } = {}
 local predictedReadyAt: { [string]: number } = {}
 
 local castRemote: RemoteEvent
@@ -40,14 +44,23 @@ local function now(): number
 end
 
 function SpellController:GetSpellInSlot(slot: number): SpellDef?
-	local spellId = player:GetAttribute(`Slot{slot}`)
+	local spellId = player:GetAttribute(if slot == PAGE_SLOT then "PageSpell" else `Slot{slot}`)
 	if type(spellId) ~= "string" or spellId == "" then
 		return nil
 	end
 	return SpellsConfig.get(spellId)
 end
 
--- Server time when the spell is ready, including my own not-yet-confirmed cast.
+-- The cooldown a cast from `slot` waits on: pages keep their own (Config/Death.Pages).
+function SpellController:CooldownKey(slot: number, spellId: string): string
+	if slot == PAGE_SLOT and DeathConfig.Pages.OwnCooldown then
+		return `Page_{spellId}`
+	end
+	return spellId
+end
+
+-- Server time when the spell (or a cooldown key from CooldownKey) is ready,
+-- including my own not-yet-confirmed cast.
 function SpellController:GetReadyAt(spellId: string): number
 	local server = player:GetAttribute(`CD_{spellId}`)
 	local serverReady = if type(server) == "number" then server else 0
@@ -76,8 +89,11 @@ local function localReject(slot: number): CastRejectReason?
 	if not spell then
 		return "EmptySlot"
 	end
-	if now() < SpellController:GetReadyAt(spell.Id) then
+	if now() < SpellController:GetReadyAt(SpellController:CooldownKey(slot, spell.Id)) then
 		return "Cooldown"
+	end
+	if slot == PAGE_SLOT and not DeathConfig.Pages.UsesMana then
+		return nil -- the page's charges pay for it
 	end
 	local mana = SpellController:GetMana()
 	if mana < spell.ManaCost then
@@ -114,8 +130,9 @@ local function tryCast(slot: number)
 	local castId = nextCastId
 	local aimPoint = CameraController:GetAimPoint()
 
-	pending[castId] = { Slot = slot, SpellId = spell.Id }
-	predictedReadyAt[spell.Id] = now() + spell.Cooldown
+	local key = SpellController:CooldownKey(slot, spell.Id)
+	pending[castId] = { Slot = slot, SpellId = spell.Id, Key = key }
+	predictedReadyAt[key] = now() + spell.Cooldown
 	castRemote:FireServer(slot, aimPoint, castId)
 	playLocalEffects(castId, spell, aimPoint)
 
@@ -133,7 +150,7 @@ local function onCastResult(payload: Types.CastResultPayload)
 	pending[payload.CastId] = nil
 	Vfx.cancelPredicted(payload.CastId)
 	if cast then
-		predictedReadyAt[cast.SpellId] = nil -- trust the server's cooldown attribute again
+		predictedReadyAt[cast.Key] = nil -- trust the server's cooldown attribute again
 		SpellController.CastFailed:Fire(cast.Slot, payload.Reason or "BadRequest")
 	end
 end

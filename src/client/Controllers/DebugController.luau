@@ -11,6 +11,9 @@
 --   PlayerScripts.ArcaneDebug:Invoke("bagAction", "Use"|"Drop", slot)
 --   PlayerScripts.ArcaneDebug:Invoke("bag")             -- { Resonance, Tier, Open, Slots } as this client sees it
 --   PlayerScripts.ArcaneDebug:Invoke("aura", model)     -- { Enabled, DepthMode } of that model's Highlight here
+--   PlayerScripts.ArcaneDebug:Invoke("holdPrompt", prompt, seconds?)  -- hold F on a ProximityPrompt
+--   PlayerScripts.ArcaneDebug:Invoke("bodyAction", "Take"|"TakeAll"|"Close", index?)  -- the open loot bag
+--   PlayerScripts.ArcaneDebug:Invoke("bodyLoot")        -- { BodyId, Items } of the open loot bag
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -21,6 +24,7 @@ local CameraController = require(script.Parent.CameraController)
 local SpellController = require(script.Parent.SpellController)
 local BagController = require(script.Parent.BagController)
 local AuraController = require(script.Parent.AuraController)
+local BodyLootController = require(script.Parent.BodyLootController)
 
 local DebugController = {
 	Priority = 100,
@@ -78,6 +82,20 @@ function DebugController:Start()
 			return true
 		elseif command == "aimPoint" then
 			return CameraController:GetAimPoint()
+		elseif command == "holdPrompt" and typeof(arg) == "Instance" and arg:IsA("ProximityPrompt") then
+			-- Same as holding the prompt's key for `seconds` (default: its hold time + a little).
+			local prompt = arg
+			local seconds = if type(arg2) == "number" then arg2 else prompt.HoldDuration + 0.3
+			prompt:InputHoldBegin()
+			task.wait(seconds)
+			prompt:InputHoldEnd()
+			return true
+		elseif command == "bodyAction" and type(arg) == "string" then
+			BodyLootController:Request(arg :: any, if type(arg2) == "number" then arg2 else nil)
+			return true
+		elseif command == "bodyLoot" then
+			local id, items = BodyLootController:GetOpen()
+			return { BodyId = id, Items = items }
 		end
 		return false
 	end

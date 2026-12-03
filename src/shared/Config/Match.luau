@@ -15,6 +15,13 @@ Match.CollapseGrace = 1 -- GUESS: seconds after 12:00 for collapse deaths to lan
 Match.EndRaidWhenEmpty = true
 Match.SquadsFromParties = false -- DOC wants Roblox parties as squads; every wizard is solo for now
 
+-- Jalen (design doc answer): "Allow for PvE". The Tower's Raid Mode lectern switches
+-- the next raid between PvP (wizards can attack each other) and PvE (only the ruin
+-- and its enemies can hurt you). GUESS: one raid runs at a time, so the mode is
+-- per raid, anyone in the Tower can switch it before the raid starts, and PvP is
+-- the default.
+Match.DefaultRaidMode = "PvP" :: "PvP" | "PvE"
+
 -- The Tower (lobby). A placeholder hall until milestone 8 adds the stations.
 Match.Lobby = {
 	Origin = { 0, 0, 0 }, -- GUESS: floor centre; the ruin is 200 studs below
@@ -22,6 +29,8 @@ Match.Lobby = {
 	SpawnOffset = { 0, 0, 14 }, -- from Origin; players face the Raid Portal
 	PortalOffset = { 0, 0, -30 }, -- the Raid Portal arch
 	PromptDistance = 12,
+	ModeLecternOffset = { 13, 0, -22 }, -- GUESS: beside the Raid Portal
+	ModePromptDistance = 8,
 }
 
 -- Studio playtests: raids started in Studio run at Config/Raid.DebugTimeScale.

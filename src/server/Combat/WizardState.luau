@@ -95,6 +95,25 @@ function WizardState.commitCast(state: WizardState, def: SpellDef, now: number)
 	state.Cooldowns[def.Id] = now + def.Cooldown
 end
 
+-- Spell Pages (milestone 7) keep their own cooldown key, so a page and the same
+-- spell in a slot don't block each other (Config/Death.Pages.OwnCooldown).
+function WizardState.pageCooldownKey(spellId: string): string
+	return `Page_{spellId}`
+end
+
+-- A page cast: no mana (its charges are the cost), only its cooldown.
+function WizardState.canCastPage(state: WizardState, def: SpellDef, now: number, key: string): (boolean, CastRejectReason?)
+	local readyAt = state.Cooldowns[key]
+	if readyAt and now < readyAt - SpellsConfig.Casting.CooldownGrace then
+		return false, "Cooldown"
+	end
+	return true, nil
+end
+
+function WizardState.commitPageCast(state: WizardState, def: SpellDef, now: number, key: string)
+	state.Cooldowns[key] = now + def.Cooldown
+end
+
 function WizardState.restoreMana(state: WizardState, amount: number)
 	state.Mana = math.clamp(state.Mana + amount, 0, state.MaxMana)
 end
