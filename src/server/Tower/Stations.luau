@@ -18,6 +18,7 @@ local MatchConfig = require(Shared.Config.Match)
 local TowerConfig = require(Shared.Config.Tower)
 local Controls = require(Shared.Config.Controls)
 local TowerTypes = require(Shared.TowerTypes)
+local Theme = require(Shared.UI.Theme)
 
 type StationId = TowerTypes.StationId
 
@@ -124,7 +125,7 @@ local function plate(parent: Instance, frame: CFrame, height: number, title: str
 	local label = Instance.new("TextLabel")
 	label.Size = UDim2.fromScale(1, 1)
 	label.BackgroundTransparency = 1
-	label.Font = Enum.Font.Fantasy
+	label.FontFace = Theme.Fonts.Title
 	label.TextScaled = true
 	label.TextColor3 = Color3.fromRGB(240, 222, 170)
 	label.TextStrokeColor3 = Color3.fromRGB(40, 20, 10)

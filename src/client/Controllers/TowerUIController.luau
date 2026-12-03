@@ -30,6 +30,8 @@ local RelicsConfig = require(Shared.Config.Relics)
 local SpellsConfig = require(Shared.Config.Spells)
 local ItemInfo = require(Shared.Tower.ItemInfo)
 local StashRules = require(Shared.Tower.StashRules)
+local Theme = require(Shared.UI.Theme)
+local Ornament = require(Shared.UI.Ornament)
 local CameraController = require(script.Parent.CameraController)
 local BagController = require(script.Parent.BagController)
 
@@ -44,27 +46,27 @@ local TowerUIController = {
 }
 
 local COLORS = {
-	Panel = Color3.fromRGB(18, 16, 26),
-	Section = Color3.fromRGB(28, 25, 38),
-	Slot = Color3.fromRGB(34, 30, 46),
-	SlotEdge = Color3.fromRGB(80, 72, 106),
-	Selected = Color3.fromRGB(240, 220, 140),
-	Text = Color3.fromRGB(235, 230, 245),
-	Dim = Color3.fromRGB(160, 154, 180),
+	Panel = Theme.Colors.Panel,
+	Section = Theme.Colors.Inset,
+	Slot = Theme.Colors.Slot,
+	SlotEdge = Theme.Colors.AccentDark,
+	Selected = Color3.fromRGB(255, 250, 225),
+	Text = Theme.Colors.Text,
+	Dim = Theme.Colors.Dim,
 	Good = Color3.fromRGB(140, 235, 160),
 	Fail = Color3.fromRGB(255, 110, 110),
-	Button = Color3.fromRGB(70, 60, 110),
-	Danger = Color3.fromRGB(110, 50, 60),
-	Gold = Color3.fromRGB(240, 196, 92),
+	Button = Theme.Colors.Button,
+	Danger = Theme.Colors.Danger,
+	Gold = Theme.Colors.Title,
 	Aether = Color3.fromRGB(110, 230, 255),
 	Soul = Color3.fromRGB(150, 220, 255),
 }
 
 local TITLES: { [StationId]: string } = {
-	Stash = "STASH CHEST",
-	Altar = "IDENTIFY ALTAR",
-	Desk = "RESEARCH DESK",
-	Wardrobe = "LOADOUT WARDROBE",
+	Stash = "Stash Chest",
+	Altar = "Identify Altar",
+	Desk = "Research Desk",
+	Wardrobe = "Loadout Wardrobe",
 }
 
 local view: TowerView = StashRules.view(nil, false)
@@ -102,9 +104,16 @@ local function corner(parent: Instance, radius: number)
 	c.Parent = parent
 end
 
+-- A coloured edge (rarity, spell, soulbound). Reuses a themed button's edge, dropping its
+-- metal gradient, so a frame never ends up with two strokes.
 local function stroke(parent: Instance, color: Color3, thickness: number): UIStroke
-	local s = Instance.new("UIStroke")
+	local s = parent:FindFirstChildOfClass("UIStroke") or Instance.new("UIStroke")
+	local metal = s:FindFirstChild("Metal")
+	if metal then
+		metal:Destroy()
+	end
 	s.Name = "Edge"
+	s.Transparency = 0
 	s.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 	s.Color = color
 	s.Thickness = thickness
@@ -112,10 +121,10 @@ local function stroke(parent: Instance, color: Color3, thickness: number): UIStr
 	return s
 end
 
-local function text(parent: Instance, value: string, size: number, font: Enum.Font?): TextLabel
+local function text(parent: Instance, value: string, size: number, font: Font?): TextLabel
 	local l = Instance.new("TextLabel")
 	l.BackgroundTransparency = 1
-	l.Font = font or Enum.Font.GothamBold
+	l.FontFace = font or Theme.Fonts.Bold
 	l.TextColor3 = COLORS.Text
 	l.TextSize = size
 	l.Text = value
@@ -131,13 +140,13 @@ local function button(parent: Instance, name: string, value: string): TextButton
 	b.Name = name
 	b.AutoButtonColor = true
 	b.BackgroundColor3 = COLORS.Button
-	b.Font = Enum.Font.GothamBold
+	b.FontFace = Theme.Fonts.Bold
 	b.TextColor3 = COLORS.Text
 	b.TextSize = 13
 	b.TextWrapped = true
 	b.Text = value
 	b.Parent = parent
-	corner(b, 6)
+	Ornament.button(b)
 	return b
 end
 
@@ -252,21 +261,21 @@ local function gearBox(parent: Instance, slot: TowerTypes.GearSlot, item: BagIte
 	box.Size = UDim2.new(0.5, -2, 1, 0)
 	box.BackgroundColor3 = COLORS.Slot
 	box.Parent = parent
-	corner(box, 6)
 	local soulbound = view.Soulbound == slot
 	stroke(box, if soulbound then COLORS.Soul elseif item then ItemInfo.color(item) else COLORS.SlotEdge, if soulbound then 2.5 else 1.5)
 	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, 5)
-	pad.PaddingRight = UDim.new(0, 5)
-	pad.PaddingTop = UDim.new(0, 3)
+	pad.PaddingLeft = UDim.new(0, 6)
+	pad.PaddingRight = UDim.new(0, 6)
+	pad.PaddingTop = UDim.new(0, 4)
 	pad.Parent = box
+	Ornament.panel(box, { Small = true, KeepStroke = true, Corners = false })
 	local caption = text(box, if slot == "Core" then "STAFF CORE" else "TRINKET", 9)
 	caption.TextColor3 = COLORS.Dim
 	local name = text(box, if item then ItemInfo.name(item) else "None", 11)
 	name.Position = UDim2.fromOffset(0, 12)
 	name.Size = UDim2.new(1, 0, 0, 26)
 	name.TextColor3 = if item then ItemInfo.color(item) else COLORS.Dim
-	local bonus = text(box, if item then ItemInfo.describe(item):match("^[^%.]+") or "" else "", 10, Enum.Font.Gotham)
+	local bonus = text(box, if item then ItemInfo.describe(item):match("^[^%.]+") or "" else "", 10, Theme.Fonts.Body)
 	bonus.Position = UDim2.fromOffset(0, 37)
 	bonus.TextColor3 = COLORS.Dim
 	if item then
@@ -327,7 +336,7 @@ local function buildWardrobeTop()
 	local nothing = view.Core == nil and view.Trinket == nil and #view.Pack == 0
 	local hint = text(topSection, if nothing
 		then "Taking nothing? You get the free Apprentice Kit: a plain staff and 1 Mana Potion."
-		else "Pick gear or potions below to take them in.", 10, Enum.Font.Gotham)
+		else "Pick gear or potions below to take them in.", 10, Theme.Fonts.Body)
 	hint.Size = UDim2.new(1, 0, 0, 26)
 	hint.TextColor3 = if nothing then COLORS.Gold else COLORS.Dim
 	hint.LayoutOrder = 7
@@ -361,7 +370,7 @@ local function buildDeskTop()
 	end
 	sectionLabel(topSection, `RESEARCH NOTES: {notes}  (a spell costs {TowerConfig.Research.NotesCost})`, 3)
 	if #learnable == 0 then
-		local none = text(topSection, "You know every spell there is to learn. Study pages from rivals once new spells appear.", 11, Enum.Font.Gotham)
+		local none = text(topSection, "You know every spell there is to learn. Study pages from rivals once new spells appear.", 11, Theme.Fonts.Body)
 		none.Size = UDim2.new(1, 0, 0, 30)
 		none.TextColor3 = COLORS.Dim
 		none.LayoutOrder = 4
@@ -381,18 +390,18 @@ local function buildDeskTop()
 			end)
 		end
 	end
-	local hint = text(topSection, `Or study a Spell Page below for {TowerConfig.Research.PageAetherCost} Aether.`, 10, Enum.Font.Gotham)
+	local hint = text(topSection, `Or study a Spell Page below for {TowerConfig.Research.PageAetherCost} Aether.`, 10, Theme.Fonts.Body)
 	hint.TextColor3 = COLORS.Dim
 	hint.LayoutOrder = 5
 end
 
 local function buildAltarTop()
 	local costs = RelicsConfig.IdentifyCost
-	local l = text(topSection, `Identifying costs Aether by rarity: Common {costs.Common}, Uncommon {costs.Uncommon}, Rare {costs.Rare}, Legendary {costs.Legendary}.`, 11, Enum.Font.Gotham)
+	local l = text(topSection, `Identifying costs Aether by rarity: Common {costs.Common}, Uncommon {costs.Uncommon}, Rare {costs.Rare}, Legendary {costs.Legendary}.`, 11, Theme.Fonts.Body)
 	l.Size = UDim2.new(1, 0, 0, 30)
 	l.TextColor3 = COLORS.Dim
 	l.LayoutOrder = 1
-	local l2 = text(topSection, "A relic may be Aether, a staff core, a trinket, research notes, or cursed.", 11, Enum.Font.Gotham)
+	local l2 = text(topSection, "A relic may be Aether, a staff core, a trinket, research notes, or cursed.", 11, Theme.Fonts.Body)
 	l2.Size = UDim2.new(1, 0, 0, 30)
 	l2.TextColor3 = COLORS.Dim
 	l2.LayoutOrder = 2
@@ -404,7 +413,7 @@ local function buildStashTop()
 	l.TextColor3 = if over then COLORS.Fail else COLORS.Text
 	l.LayoutOrder = 1
 	local s = view.Stats
-	local l2 = text(topSection, `Raids {s.Raids}  ·  Extracted {s.Extractions}  ·  Died {s.Deaths}  ·  Identified {s.Identified}`, 11, Enum.Font.Gotham)
+	local l2 = text(topSection, `Raids {s.Raids}  ·  Extracted {s.Extractions}  ·  Died {s.Deaths}  ·  Identified {s.Identified}`, 11, Theme.Fonts.Body)
 	l2.TextColor3 = COLORS.Dim
 	l2.LayoutOrder = 2
 end
@@ -463,11 +472,11 @@ local function refreshGrid()
 		b.AutoButtonColor = true
 		b.BackgroundColor3 = COLORS.Slot
 		b.Parent = grid
-		corner(b, 6)
 		local edge = stroke(b, if selectedId == item.Uid then COLORS.Selected else (ItemInfo.rarityColor(item) or COLORS.SlotEdge), 2)
 		edge.Thickness = if selectedId == item.Uid then 2.5 else 1.5
+		Ornament.panel(b, { Small = true, KeepStroke = true, Corners = false })
 		local swatch = Instance.new("Frame")
-		swatch.Position = UDim2.fromOffset(4, 4)
+		swatch.Position = UDim2.fromOffset(6, 6)
 		swatch.Size = UDim2.fromOffset(12, 12)
 		swatch.BorderSizePixel = 0
 		swatch.BackgroundColor3 = ItemInfo.color(item)
@@ -481,8 +490,8 @@ local function refreshGrid()
 		if item.Count > 1 then
 			local count = text(b, `x{item.Count}`, 11)
 			count.TextXAlignment = Enum.TextXAlignment.Right
-			count.Position = UDim2.fromOffset(0, 2)
-			count.Size = UDim2.new(1, -4, 0, 14)
+			count.Position = UDim2.fromOffset(0, 4)
+			count.Size = UDim2.new(1, -6, 0, 14)
 		end
 		b.Activated:Connect(function()
 			selectedId = if selectedId == item.Uid then nil else item.Uid
@@ -586,27 +595,28 @@ local function buildPanel()
 	panel.Position = UDim2.fromScale(0.5, 0.5)
 	panel.Size = UDim2.new(1, -16, 1, -80)
 	panel.BackgroundColor3 = COLORS.Panel
-	panel.BackgroundTransparency = 0.06
+	panel.BackgroundTransparency = 0.03
 	panel.Visible = false
 	panel.Parent = gui
-	corner(panel, 10)
-	stroke(panel, Color3.fromRGB(120, 96, 60), 1.5)
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(380, 600)
 	limit.Parent = panel
 	local pad = Instance.new("UIPadding")
-	pad.PaddingLeft = UDim.new(0, 10)
-	pad.PaddingRight = UDim.new(0, 10)
-	pad.PaddingTop = UDim.new(0, 8)
-	pad.PaddingBottom = UDim.new(0, 8)
+	pad.PaddingLeft = UDim.new(0, 12)
+	pad.PaddingRight = UDim.new(0, 12)
+	pad.PaddingTop = UDim.new(0, 10)
+	pad.PaddingBottom = UDim.new(0, 10)
 	pad.Parent = panel
+	Ornament.panel(panel)
 
-	titleLabel = text(panel, "", 16, Enum.Font.GothamBlack)
+	titleLabel = text(panel, "", 22, Theme.Fonts.Title)
 	titleLabel.TextColor3 = COLORS.Gold
-	titleLabel.Size = UDim2.new(1, -30, 0, 20)
+	titleLabel.Size = UDim2.new(1, -30, 0, 24)
+	local rule = Ornament.divider(panel)
+	rule.Position = UDim2.fromOffset(0, 24)
 	local close = button(panel, "Close", "X")
 	close.AnchorPoint = Vector2.new(1, 0)
-	close.Position = UDim2.new(1, 0, 0, 0)
+	close.Position = UDim2.new(1, -6, 0, 1)
 	close.Size = UDim2.fromOffset(24, 22)
 	close.BackgroundColor3 = COLORS.Danger
 	close.Activated:Connect(function()
@@ -614,17 +624,17 @@ local function buildPanel()
 	end)
 	aetherLabel = text(panel, "", 13)
 	aetherLabel.TextColor3 = COLORS.Aether
-	aetherLabel.Position = UDim2.fromOffset(0, 22)
+	aetherLabel.Position = UDim2.fromOffset(0, 38)
 	statusLabel = text(panel, "", 11)
-	statusLabel.Position = UDim2.fromOffset(0, 40)
+	statusLabel.Position = UDim2.fromOffset(0, 56)
 	statusLabel.Size = UDim2.new(1, 0, 0, 28)
 	statusLabel.TextYAlignment = Enum.TextYAlignment.Top
 
 	-- The body scrolls as one column on short screens.
 	local body = Instance.new("ScrollingFrame")
 	body.Name = "Body"
-	body.Position = UDim2.fromOffset(0, 70)
-	body.Size = UDim2.new(1, 0, 1, -70)
+	body.Position = UDim2.fromOffset(0, 86)
+	body.Size = UDim2.new(1, 0, 1, -86)
 	body.BackgroundTransparency = 1
 	body.BorderSizePixel = 0
 	body.ScrollBarThickness = 4
@@ -643,13 +653,13 @@ local function buildPanel()
 	topSection.Size = UDim2.new(1, -6, 0, 0)
 	topSection.AutomaticSize = Enum.AutomaticSize.Y
 	topSection.Parent = body
-	corner(topSection, 8)
 	local topPad = Instance.new("UIPadding")
-	topPad.PaddingLeft = UDim.new(0, 6)
-	topPad.PaddingRight = UDim.new(0, 6)
-	topPad.PaddingTop = UDim.new(0, 5)
-	topPad.PaddingBottom = UDim.new(0, 6)
+	topPad.PaddingLeft = UDim.new(0, 8)
+	topPad.PaddingRight = UDim.new(0, 8)
+	topPad.PaddingTop = UDim.new(0, 7)
+	topPad.PaddingBottom = UDim.new(0, 8)
 	topPad.Parent = topSection
+	Ornament.panel(topSection, { Small = true })
 	local topList = Instance.new("UIListLayout")
 	topList.Padding = UDim.new(0, 3)
 	topList.SortOrder = Enum.SortOrder.LayoutOrder
@@ -677,7 +687,7 @@ local function buildPanel()
 	layout.CellSize = UDim2.new(0.25, -4, 0, 58)
 	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = grid
-	gridEmpty = text(gridHolder, "", 12, Enum.Font.Gotham)
+	gridEmpty = text(gridHolder, "", 12, Theme.Fonts.Body)
 	gridEmpty.TextColor3 = COLORS.Dim
 	gridEmpty.Size = UDim2.new(1, 0, 0, 34)
 
@@ -685,16 +695,16 @@ local function buildPanel()
 	details.Name = "Details"
 	details.LayoutOrder = 3
 	details.BackgroundColor3 = COLORS.Section
-	details.Size = UDim2.new(1, -6, 0, 110)
+	details.Size = UDim2.new(1, -6, 0, 114)
 	details.Parent = body
-	corner(details, 8)
 	local dPad = Instance.new("UIPadding")
-	dPad.PaddingLeft = UDim.new(0, 6)
-	dPad.PaddingRight = UDim.new(0, 6)
-	dPad.PaddingTop = UDim.new(0, 5)
+	dPad.PaddingLeft = UDim.new(0, 8)
+	dPad.PaddingRight = UDim.new(0, 8)
+	dPad.PaddingTop = UDim.new(0, 7)
 	dPad.Parent = details
+	Ornament.panel(details, { Small = true })
 	detailName = text(details, "", 14)
-	detailText = text(details, "", 11, Enum.Font.Gotham)
+	detailText = text(details, "", 11, Theme.Fonts.Body)
 	detailText.Position = UDim2.fromOffset(0, 19)
 	detailText.Size = UDim2.new(1, 0, 0, 44)
 	detailText.TextYAlignment = Enum.TextYAlignment.Top
@@ -728,9 +738,9 @@ local function buildChip()
 	chip.Name = "AetherChip"
 	-- Top left, under the Resonance badge, so it never covers the banner in the middle.
 	chip.Position = UDim2.fromOffset(10, 210)
-	chip.Size = UDim2.fromOffset(170, 22)
+	chip.Size = UDim2.fromOffset(170, 24)
 	chip.BackgroundColor3 = COLORS.Panel
-	chip.BackgroundTransparency = 0.2
+	chip.BackgroundTransparency = 0.08
 	chip.Visible = false
 	-- Its own layer under the other HUDs (DisplayOrder 3), so raid result cards cover it.
 	local layer = Instance.new("ScreenGui")
@@ -741,8 +751,8 @@ local function buildChip()
 	layer.DisplayOrder = 3
 	layer.Parent = gui.Parent
 	chip.Parent = layer
-	corner(chip, 6)
 	stroke(chip, COLORS.Aether, 1)
+	Ornament.panel(chip, { Small = true, KeepStroke = true, Corners = false })
 	chipLabel = text(chip, "", 11)
 	chipLabel.TextColor3 = COLORS.Aether
 	chipLabel.TextXAlignment = Enum.TextXAlignment.Center
@@ -755,13 +765,12 @@ local function buildReveal()
 	reveal.AnchorPoint = Vector2.new(0.5, 0.5)
 	reveal.Position = UDim2.fromScale(0.5, 0.3)
 	reveal.Size = UDim2.new(1, -30, 0, 120)
-	reveal.BackgroundColor3 = Color3.fromRGB(14, 12, 22)
-	reveal.BackgroundTransparency = 0.05
+	reveal.BackgroundColor3 = COLORS.Panel
+	reveal.BackgroundTransparency = 0.02
 	reveal.Visible = false
 	reveal.ZIndex = 10
 	reveal.Parent = gui
-	corner(reveal, 12)
-	stroke(reveal, COLORS.Gold, 2)
+	Ornament.panel(reveal)
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(340, 120)
 	limit.Parent = reveal
@@ -771,12 +780,12 @@ local function buildReveal()
 	revealFrom.TextXAlignment = Enum.TextXAlignment.Center
 	revealFrom.Position = UDim2.fromOffset(0, 10)
 	revealFrom.ZIndex = 11
-	local arrow = text(reveal, "is revealed as", 11, Enum.Font.Gotham)
+	local arrow = text(reveal, "is revealed as", 11, Theme.Fonts.Body)
 	arrow.TextXAlignment = Enum.TextXAlignment.Center
 	arrow.TextColor3 = COLORS.Dim
 	arrow.Position = UDim2.fromOffset(0, 28)
 	arrow.ZIndex = 11
-	revealTo = text(reveal, "", 24, Enum.Font.GothamBlack)
+	revealTo = text(reveal, "", 24, Theme.Fonts.Title)
 	revealTo.TextXAlignment = Enum.TextXAlignment.Center
 	revealTo.Position = UDim2.fromOffset(8, 46)
 	revealTo.Size = UDim2.new(1, -16, 0, 28)

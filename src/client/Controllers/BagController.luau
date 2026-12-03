@@ -28,6 +28,8 @@ local RelicsConfig = require(Shared.Config.Relics)
 local Bag = require(Shared.Loot.Bag)
 local Resonance = require(Shared.Loot.Resonance)
 local ItemInfo = require(Shared.Tower.ItemInfo)
+local Theme = require(Shared.UI.Theme)
+local Ornament = require(Shared.UI.Ornament)
 local InputController = require(script.Parent.InputController)
 local CameraController = require(script.Parent.CameraController)
 
@@ -44,14 +46,14 @@ local BagController = {
 }
 
 local COLORS = {
-	Panel = Color3.fromRGB(18, 16, 26),
-	Slot = Color3.fromRGB(34, 30, 46),
-	SlotEdge = Color3.fromRGB(80, 72, 106),
-	Selected = Color3.fromRGB(240, 220, 140),
-	Text = Color3.fromRGB(235, 230, 245),
-	Dim = Color3.fromRGB(160, 154, 180),
+	Panel = Theme.Colors.Panel,
+	Slot = Theme.Colors.Slot,
+	SlotEdge = Theme.Colors.AccentDark,
+	Selected = Color3.fromRGB(255, 250, 225),
+	Text = Theme.Colors.Text,
+	Dim = Theme.Colors.Dim,
 	Fail = Color3.fromRGB(255, 80, 80),
-	Button = Color3.fromRGB(70, 60, 110),
+	Button = Theme.Colors.Button,
 }
 
 local slots: BagSlots = Bag.snapshot(Bag.new(ItemsConfig.BagSlots))
@@ -104,10 +106,10 @@ local function corner(parent: Instance, radius: number)
 	c.Parent = parent
 end
 
-local function text(parent: Instance, value: string, size: number, font: Enum.Font?): TextLabel
+local function text(parent: Instance, value: string, size: number, font: Font?): TextLabel
 	local l = Instance.new("TextLabel")
 	l.BackgroundTransparency = 1
-	l.Font = font or Enum.Font.GothamBold
+	l.FontFace = font or Theme.Fonts.Bold
 	l.TextColor3 = COLORS.Text
 	l.TextSize = size
 	l.Text = value
@@ -122,12 +124,12 @@ local function button(parent: Instance, value: string): TextButton
 	b.Name = `{value}Button`
 	b.AutoButtonColor = true
 	b.BackgroundColor3 = COLORS.Button
-	b.Font = Enum.Font.GothamBold
+	b.FontFace = Theme.Fonts.Bold
 	b.TextColor3 = COLORS.Text
 	b.TextSize = 14
 	b.Text = value
 	b.Parent = parent
-	corner(b, 6)
+	Ornament.button(b)
 	return b
 end
 
@@ -139,9 +141,8 @@ local function buildBadge(gui: ScreenGui)
 	badge.Position = UDim2.fromOffset(10, 118) -- under the raid timer and its status line
 	badge.Size = UDim2.fromOffset(150, 86)
 	badge.BackgroundColor3 = COLORS.Panel
-	badge.BackgroundTransparency = 0.2
+	badge.BackgroundTransparency = 0.08
 	badge.Parent = gui
-	corner(badge, 8)
 	badgeStroke = Instance.new("UIStroke")
 	badgeStroke.Thickness = 2
 	badgeStroke.Parent = badge
@@ -154,20 +155,22 @@ local function buildBadge(gui: ScreenGui)
 	list.Padding = UDim.new(0, 1)
 	list.SortOrder = Enum.SortOrder.LayoutOrder
 	list.Parent = badge
+	-- The outer edge keeps the tier colour; the theme adds the inner frame and corners.
+	Ornament.panel(badge, { Small = true, KeepStroke = true })
 
 	local caption = text(badge, "RESONANCE", 10)
 	caption.TextColor3 = COLORS.Dim
 	caption.LayoutOrder = 1
-	tierLabel = text(badge, "DIM", 20, Enum.Font.GothamBlack)
+	tierLabel = text(badge, "Dim", 22, Theme.Fonts.Title)
 	tierLabel.LayoutOrder = 2
-	valueLabel = text(badge, "0", 11, Enum.Font.Gotham)
+	valueLabel = text(badge, "0", 11, Theme.Fonts.Body)
 	valueLabel.LayoutOrder = 3
 
 	local meter = Instance.new("Frame")
 	meter.Name = "Meter"
 	meter.LayoutOrder = 4
 	meter.Size = UDim2.new(1, 0, 0, 4)
-	meter.BackgroundColor3 = Color3.fromRGB(50, 46, 64)
+	meter.BackgroundColor3 = Theme.Colors.Edge
 	meter.BorderSizePixel = 0
 	meter.Parent = badge
 	corner(meter, 2)
@@ -177,7 +180,7 @@ local function buildBadge(gui: ScreenGui)
 	meterFill.Parent = meter
 	corner(meterFill, 2)
 
-	bagLabel = text(badge, "Bag 0/8  [Tab]", 11, Enum.Font.Gotham)
+	bagLabel = text(badge, "Bag 0/8  [Tab]", 11, Theme.Fonts.Body)
 	bagLabel.TextColor3 = COLORS.Dim
 	bagLabel.LayoutOrder = 5
 end
@@ -191,7 +194,7 @@ local function buildBanner(gui: ScreenGui)
 	banner.BackgroundTransparency = 1
 	banner.Visible = false
 	banner.Parent = gui
-	bannerTitle = text(banner, "", 30, Enum.Font.GothamBlack)
+	bannerTitle = text(banner, "", 34, Theme.Fonts.Title)
 	bannerTitle.TextXAlignment = Enum.TextXAlignment.Center
 	bannerTitle.TextStrokeTransparency = 0.3
 	bannerHint = text(banner, "", 14)
@@ -257,7 +260,7 @@ local function showBanner(id: TierId)
 	if not tier then
 		return
 	end
-	bannerTitle.Text = string.upper(tier.DisplayName)
+	bannerTitle.Text = tier.DisplayName
 	bannerTitle.TextColor3 = tier.Color
 	bannerHint.Text = tier.Hint
 	banner.Visible = true
@@ -283,30 +286,33 @@ local function buildPanel(gui: ScreenGui)
 	panel.Name = "BagPanel"
 	panel.AnchorPoint = Vector2.new(0.5, 0.5)
 	panel.Position = UDim2.fromScale(0.5, 0.5)
-	panel.Size = UDim2.new(1, -16, 0, 300)
+	panel.Size = UDim2.new(1, -16, 0, 310)
 	panel.BackgroundColor3 = COLORS.Panel
-	panel.BackgroundTransparency = 0.08
+	panel.BackgroundTransparency = 0.04
 	panel.Visible = false
 	panel.Parent = gui
-	corner(panel, 10)
 	local limit = Instance.new("UISizeConstraint")
-	limit.MaxSize = Vector2.new(360, 300)
+	limit.MaxSize = Vector2.new(360, 310)
 	limit.Parent = panel
 	local pad = Instance.new("UIPadding")
 	pad.PaddingLeft = UDim.new(0, 10)
 	pad.PaddingRight = UDim.new(0, 10)
-	pad.PaddingTop = UDim.new(0, 8)
+	pad.PaddingTop = UDim.new(0, 10)
 	pad.Parent = panel
+	Ornament.panel(panel)
 
-	panelTitle = text(panel, "BAG", 16)
-	local hint = text(panel, "Tab to close", 11, Enum.Font.Gotham)
+	panelTitle = text(panel, "Bag", 20)
+	Ornament.title(panelTitle)
+	local hint = text(panel, "Tab to close", 11, Theme.Fonts.Body)
 	hint.TextXAlignment = Enum.TextXAlignment.Right
 	hint.TextColor3 = COLORS.Dim
-	hint.Position = UDim2.fromOffset(0, 3)
+	hint.Position = UDim2.fromOffset(0, 5)
+	local rule = Ornament.divider(panel)
+	rule.Position = UDim2.fromOffset(0, 22)
 
 	local grid = Instance.new("Frame")
 	grid.Name = "Slots"
-	grid.Position = UDim2.fromOffset(0, 26)
+	grid.Position = UDim2.fromOffset(0, 38)
 	grid.Size = UDim2.new(1, 0, 0, 140)
 	grid.BackgroundTransparency = 1
 	grid.Parent = panel
@@ -324,16 +330,17 @@ local function buildPanel(gui: ScreenGui)
 		b.AutoButtonColor = true
 		b.BackgroundColor3 = COLORS.Slot
 		b.Parent = grid
-		corner(b, 6)
 		local stroke = Instance.new("UIStroke")
 		stroke.Name = "Edge"
 		stroke.ApplyStrokeMode = Enum.ApplyStrokeMode.Border
 		stroke.Thickness = 2
 		stroke.Color = COLORS.SlotEdge
 		stroke.Parent = b
+		-- The outer edge shows rarity and selection; the theme adds a thin inner frame.
+		Ornament.panel(b, { Small = true, KeepStroke = true, Corners = false })
 		local swatch = Instance.new("Frame")
 		swatch.Name = "Swatch"
-		swatch.Position = UDim2.fromOffset(5, 5)
+		swatch.Position = UDim2.fromOffset(7, 7)
 		swatch.Size = UDim2.fromOffset(14, 14)
 		swatch.BorderSizePixel = 0
 		swatch.Parent = b
@@ -348,8 +355,8 @@ local function buildPanel(gui: ScreenGui)
 		local count = text(b, "", 12)
 		count.Name = "Count"
 		count.TextXAlignment = Enum.TextXAlignment.Right
-		count.Position = UDim2.new(0, 0, 0, 3)
-		count.Size = UDim2.new(1, -5, 0, 16)
+		count.Size = UDim2.new(1, -7, 0, 16)
+		count.Position = UDim2.new(0, 0, 0, 5)
 		b.Activated:Connect(function()
 			selected = if selected == i then nil else i
 			refreshPanel()
@@ -359,12 +366,12 @@ local function buildPanel(gui: ScreenGui)
 
 	local details = Instance.new("Frame")
 	details.Name = "Details"
-	details.Position = UDim2.fromOffset(0, 172)
+	details.Position = UDim2.fromOffset(0, 184)
 	details.Size = UDim2.new(1, 0, 0, 120)
 	details.BackgroundTransparency = 1
 	details.Parent = panel
 	detailName = text(details, "", 15)
-	detailText = text(details, "", 12, Enum.Font.Gotham)
+	detailText = text(details, "", 12, Theme.Fonts.Body)
 	detailText.Position = UDim2.fromOffset(0, 20)
 	detailText.Size = UDim2.new(1, 0, 0, 44)
 	detailText.TextWrapped = true
@@ -377,7 +384,7 @@ local function buildPanel(gui: ScreenGui)
 	dropButton = button(details, "Drop")
 	dropButton.Position = UDim2.new(0.5, 4, 0, 72)
 	dropButton.Size = UDim2.new(0.5, -4, 0, 30)
-	dropButton.BackgroundColor3 = Color3.fromRGB(110, 50, 60)
+	dropButton.BackgroundColor3 = Theme.Colors.Danger
 	useButton.Activated:Connect(function()
 		if selected then
 			bagAction:FireServer("Use", selected)
@@ -412,7 +419,7 @@ refreshPanel = function()
 			edge.Color = if selected == i then COLORS.Selected else COLORS.SlotEdge
 		end
 	end
-	panelTitle.Text = `BAG  {used}/{#slots}`
+	panelTitle.Text = `Bag  {used}/{#slots}`
 
 	local item = if selected then slots[selected] else nil
 	if item then
@@ -438,7 +445,7 @@ end
 local function refreshBadge()
 	local tier = Resonance.tierFor(resonance)
 	local nextTier = Resonance.nextTier(resonance)
-	tierLabel.Text = string.upper(tier.DisplayName)
+	tierLabel.Text = tier.DisplayName
 	tierLabel.TextColor3 = tier.Color
 	badgeStroke.Color = tier.Color
 	meterFill.BackgroundColor3 = if nextTier then nextTier.Color else tier.Color

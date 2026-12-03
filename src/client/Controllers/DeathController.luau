@@ -23,6 +23,8 @@ local Net = require(Shared.Net)
 local DeathTypes = require(Shared.DeathTypes)
 local DeathConfig = require(Shared.Config.Death)
 local SpellsConfig = require(Shared.Config.Spells)
+local Theme = require(Shared.UI.Theme)
+local Ornament = require(Shared.UI.Ornament)
 local BagController = require(script.Parent.BagController)
 local SpellController = require(script.Parent.SpellController)
 
@@ -33,9 +35,9 @@ local DeathController = {
 }
 
 local COLORS = {
-	Panel = Color3.fromRGB(18, 16, 26),
-	Text = Color3.fromRGB(235, 230, 245),
-	Dim = Color3.fromRGB(160, 154, 180),
+	Panel = Theme.Colors.Panel,
+	Text = Theme.Colors.Text,
+	Dim = Theme.Colors.Dim,
 	Blood = Color3.fromRGB(200, 40, 50),
 	Downed = Color3.fromRGB(255, 90, 90),
 	Shield = Color3.fromRGB(140, 210, 255),
@@ -74,10 +76,10 @@ local function corner(parent: Instance, radius: number)
 	c.Parent = parent
 end
 
-local function label(parent: Instance, value: string, size: number, font: Enum.Font?): TextLabel
+local function label(parent: Instance, value: string, size: number, font: Font?): TextLabel
 	local l = Instance.new("TextLabel")
 	l.BackgroundTransparency = 1
-	l.Font = font or Enum.Font.GothamBold
+	l.FontFace = font or Theme.Fonts.Bold
 	l.TextColor3 = COLORS.Text
 	l.TextSize = size
 	l.Text = value
@@ -119,9 +121,8 @@ local function buildDownedScreen(gui: ScreenGui)
 	box.Position = UDim2.fromScale(0.5, 0.36)
 	box.Size = UDim2.new(1, -24, 0, 118)
 	box.BackgroundColor3 = COLORS.Panel
-	box.BackgroundTransparency = 0.2
+	box.BackgroundTransparency = 0.08
 	box.Parent = downedScreen
-	corner(box, 10)
 	local limit = Instance.new("UISizeConstraint")
 	limit.MaxSize = Vector2.new(360, 118)
 	limit.Parent = box
@@ -129,8 +130,9 @@ local function buildDownedScreen(gui: ScreenGui)
 	stroke.Color = COLORS.Downed
 	stroke.Thickness = 2
 	stroke.Parent = box
+	Ornament.panel(box, { KeepStroke = true })
 
-	local title = label(box, "DOWNED", 30, Enum.Font.Fantasy)
+	local title = label(box, "Downed", 32, Theme.Fonts.Title)
 	title.TextXAlignment = Enum.TextXAlignment.Center
 	title.TextColor3 = COLORS.Downed
 	title.Position = UDim2.fromOffset(0, 8)
@@ -139,18 +141,19 @@ local function buildDownedScreen(gui: ScreenGui)
 	downedTimer.Position = UDim2.fromOffset(0, 44)
 	local track = Instance.new("Frame")
 	track.Name = "Track"
-	track.Position = UDim2.new(0, 14, 0, 68)
-	track.Size = UDim2.new(1, -28, 0, 8)
+	track.Position = UDim2.new(0, 22, 0, 68)
+	track.Size = UDim2.new(1, -44, 0, 8)
 	track.BackgroundColor3 = Color3.fromRGB(50, 30, 36)
 	track.Parent = box
-	corner(track, 4)
+	Ornament.bar(track)
 	downedFill = Instance.new("Frame")
 	downedFill.Name = "Fill"
 	downedFill.Size = UDim2.fromScale(1, 1)
 	downedFill.BackgroundColor3 = COLORS.Downed
 	downedFill.Parent = track
-	corner(downedFill, 4)
-	downedHint = label(box, "", 12, Enum.Font.Gotham)
+	corner(downedFill, 3)
+	Ornament.fill(downedFill)
+	downedHint = label(box, "", 12, Theme.Fonts.Body)
 	downedHint.TextXAlignment = Enum.TextXAlignment.Center
 	downedHint.TextWrapped = true
 	downedHint.TextColor3 = COLORS.Dim
@@ -164,14 +167,15 @@ local function chip(parent: Instance, name: string, order: number, color: Color3
 	frame.LayoutOrder = order
 	frame.Size = UDim2.fromOffset(124, height)
 	frame.BackgroundColor3 = COLORS.Panel
-	frame.BackgroundTransparency = 0.15
+	frame.BackgroundTransparency = 0.08
 	frame.Visible = false
 	frame.Parent = parent
-	corner(frame, 8)
 	local stroke = Instance.new("UIStroke")
 	stroke.Color = color
 	stroke.Thickness = 2
 	stroke.Parent = frame
+	-- The outer edge keeps the chip's colour; the theme adds the inner frame.
+	Ornament.panel(frame, { Small = true, KeepStroke = true, Corners = height >= 40 })
 	return frame, stroke
 end
 
@@ -198,8 +202,8 @@ local function buildChips(gui: ScreenGui)
 	protectChip = chip(column, "ProtectChip", 2, COLORS.Shield, 40)
 	local protectTitle = label(protectChip, "SPAWN PROTECTION", 10)
 	protectTitle.TextColor3 = COLORS.Shield
-	protectTitle.Position = UDim2.fromOffset(8, 3)
-	protectText = label(protectChip, "", 12, Enum.Font.Gotham)
+	protectTitle.Position = UDim2.fromOffset(8, 4)
+	protectText = label(protectChip, "", 12, Theme.Fonts.Body)
 	protectText.Position = UDim2.fromOffset(8, 19)
 	protectText.Size = UDim2.new(1, -12, 0, 16)
 
@@ -217,7 +221,7 @@ local function buildChips(gui: ScreenGui)
 	pageName = label(pageChip, "", 14)
 	pageName.Position = UDim2.fromOffset(8, 18)
 	pageName.Size = UDim2.new(1, -12, 0, 16)
-	pagePips = label(pageChip, "", 11, Enum.Font.Gotham)
+	pagePips = label(pageChip, "", 11, Theme.Fonts.Body)
 	pagePips.Position = UDim2.fromOffset(8, 34)
 	pagePips.Size = UDim2.new(1, -12, 0, 13)
 	pagePips.TextColor3 = COLORS.Dim

@@ -1,6 +1,6 @@
 --!strict
 -- Combat HUD: health, ward, mana, the four spell slots with cooldowns, and the
--- crosshair. Built in code (greybox); art pass comes in the polish milestone.
+-- crosshair. Frames, fonts and spell icons come from Shared/UI (Theme + Ornament).
 -- Resonance tier and the bag live in BagController; the raid timer in UnravelingController.
 
 local Players = game:GetService("Players")
@@ -9,6 +9,8 @@ local RunService = game:GetService("RunService")
 
 local SpellsConfig = require(ReplicatedStorage.Shared.Config.Spells)
 local Types = require(ReplicatedStorage.Shared.Types)
+local Theme = require(ReplicatedStorage.Shared.UI.Theme)
+local Ornament = require(ReplicatedStorage.Shared.UI.Ornament)
 local SpellController = require(script.Parent.SpellController)
 
 type CastRejectReason = Types.CastRejectReason
@@ -31,11 +33,11 @@ local REASON_TEXT: { [CastRejectReason]: string } = {
 }
 
 local COLORS = {
-	Panel = Color3.fromRGB(18, 16, 26),
+	Track = Color3.fromRGB(10, 8, 14),
 	Health = Color3.fromRGB(200, 55, 60),
 	Ward = Color3.fromRGB(120, 200, 255),
 	Mana = Color3.fromRGB(80, 110, 255),
-	Text = Color3.fromRGB(235, 230, 245),
+	Text = Theme.Colors.Text,
 	Fail = Color3.fromRGB(255, 70, 70),
 }
 
@@ -43,13 +45,17 @@ type Bar = { Fill: Frame, Label: TextLabel }
 type Slot = {
 	Frame: Frame,
 	Name: TextLabel,
+	Icon: Frame,
 	Shade: Frame,
 	Timer: TextLabel,
 	Stroke: UIStroke,
+	SpellId: string?,
 	FlashUntil: number,
 }
 
 local healthBar: Bar
+-- The slot edge colour the theme gave it, restored after a flash.
+local SLOT_EDGE = if Theme.Preset.SlotShape == "Ring" then Theme.Colors.Accent else Theme.Colors.Edge
 local manaBar: Bar
 local wardFill: Frame
 local slots: { Slot } = {}
@@ -65,7 +71,7 @@ end
 local function label(parent: Instance, text: string, size: number): TextLabel
 	local l = Instance.new("TextLabel")
 	l.BackgroundTransparency = 1
-	l.Font = Enum.Font.GothamBold
+	l.FontFace = Theme.Fonts.Bold
 	l.TextColor3 = COLORS.Text
 	l.TextSize = size
 	l.Text = text
@@ -76,21 +82,23 @@ end
 
 local function makeBar(parent: Instance, y: number, color: Color3): Bar
 	local back = Instance.new("Frame")
-	back.BackgroundColor3 = COLORS.Panel
-	back.BackgroundTransparency = 0.2
-	back.Size = UDim2.new(0, 260, 0, 20)
-	back.Position = UDim2.new(0, 0, 0, y)
+	back.BackgroundColor3 = COLORS.Track
+	back.BackgroundTransparency = 0.1
+	back.Size = UDim2.new(1, -16, 0, 18)
+	back.Position = UDim2.new(0, 8, 0, y)
 	back.Parent = parent
-	corner(back, 4)
+	Ornament.bar(back)
 	local fill = Instance.new("Frame")
 	fill.Name = "Fill"
 	fill.BackgroundColor3 = color
 	fill.BorderSizePixel = 0
 	fill.Size = UDim2.fromScale(1, 1)
 	fill.Parent = back
-	corner(fill, 4)
-	local text = label(back, "", 14)
+	corner(fill, 3)
+	Ornament.fill(fill)
+	local text = label(back, "", 13)
 	text.ZIndex = 3
+	text.TextStrokeTransparency = 0.5
 	return { Fill = fill, Label = text }
 end
 
@@ -116,46 +124,54 @@ local function buildCrosshair(gui: ScreenGui)
 	end
 end
 
+local SLOT = 62 -- slot square in pixels
+local SLOT_GAP = 10
+
 local function buildSlots(gui: ScreenGui)
 	local row = Instance.new("Frame")
 	row.Name = "SpellSlots"
 	row.AnchorPoint = Vector2.new(0.5, 1)
-	row.Position = UDim2.new(0.5, 0, 1, -24)
-	row.Size = UDim2.fromOffset(4 * 76, 72)
+	row.Position = UDim2.new(0.5, 0, 1, -8)
+	row.Size = UDim2.fromOffset(SpellsConfig.SlotCount * (SLOT + SLOT_GAP), SLOT + 26)
 	row.BackgroundTransparency = 1
 	row.Parent = gui
 	local layout = Instance.new("UIListLayout")
 	layout.FillDirection = Enum.FillDirection.Horizontal
-	layout.Padding = UDim.new(0, 8)
+	layout.Padding = UDim.new(0, SLOT_GAP)
 	layout.HorizontalAlignment = Enum.HorizontalAlignment.Center
+	layout.SortOrder = Enum.SortOrder.LayoutOrder
 	layout.Parent = row
+	-- Narrow windows shrink the row rather than clip the outer slots.
+	local scale = Instance.new("UIScale")
+	scale.Parent = row
+	local camera = workspace.CurrentCamera :: Camera
+	local function fit()
+		scale.Scale = math.min(1, (camera.ViewportSize.X - 8) / row.Size.X.Offset)
+	end
+	fit()
+	camera:GetPropertyChangedSignal("ViewportSize"):Connect(fit)
 
 	for i = 1, SpellsConfig.SlotCount do
+		-- The holder carries the slot, its key badge and the name underneath.
+		local holder = Instance.new("Frame")
+		holder.Name = `Slot{i}`
+		holder.LayoutOrder = i
+		holder.Size = UDim2.fromOffset(SLOT, SLOT + 24)
+		holder.BackgroundTransparency = 1
+		holder.Parent = row
+
 		local frame = Instance.new("Frame")
-		frame.Name = `Slot{i}`
-		frame.LayoutOrder = i
-		frame.Size = UDim2.fromOffset(68, 68)
-		frame.BackgroundColor3 = COLORS.Panel
-		frame.BackgroundTransparency = 0.15
-		frame.ClipsDescendants = true
-		frame.Parent = row
-		corner(frame, 8)
-		local stroke = Instance.new("UIStroke")
-		stroke.Thickness = 2
-		stroke.Color = Color3.fromRGB(90, 80, 120)
-		stroke.Parent = frame
+		frame.Name = "Frame"
+		frame.Size = UDim2.fromOffset(SLOT, SLOT)
+		frame.BackgroundColor3 = Theme.Colors.Slot
+		frame.BackgroundTransparency = 0.05
+		frame.ZIndex = 2
+		frame.Parent = holder
+		Ornament.slot(frame)
+		-- The outer edge flashes red on a failed cast and turns mana-blue when unaffordable.
+		local stroke = frame:FindFirstChildOfClass("UIStroke") :: UIStroke
 
-		local key = label(frame, tostring(i), 14)
-		key.Size = UDim2.fromOffset(18, 18)
-		key.Position = UDim2.fromOffset(4, 2)
-		key.TextXAlignment = Enum.TextXAlignment.Left
-		key.ZIndex = 4
-
-		local name = label(frame, "", 11)
-		name.TextWrapped = true
-		name.Size = UDim2.new(1, -6, 0, 30)
-		name.Position = UDim2.new(0, 3, 1, -34)
-		name.ZIndex = 4
+		local icon = Ornament.spellIcon(frame, if Theme.Preset.SlotShape == "Ring" then SLOT - 26 else SLOT - 22, 4)
 
 		local shade = Instance.new("Frame")
 		shade.Name = "Cooldown"
@@ -165,13 +181,25 @@ local function buildSlots(gui: ScreenGui)
 		shade.AnchorPoint = Vector2.new(0, 1)
 		shade.Position = UDim2.fromScale(0, 1)
 		shade.Size = UDim2.fromScale(1, 0)
-		shade.ZIndex = 2
-		shade.Parent = frame
+		shade.ZIndex = 7
+		shade.Parent = icon
+		corner(shade, if Theme.Preset.SlotShape == "Ring" then 999 else 4)
 
 		local timer = label(frame, "", 20)
-		timer.ZIndex = 5
+		timer.FontFace = Theme.Fonts.Title
+		timer.TextStrokeTransparency = 0.2
+		timer.ZIndex = 9
 
-		slots[i] = { Frame = frame, Name = name, Shade = shade, Timer = timer, Stroke = stroke, FlashUntil = 0 }
+		local badgeAt = if Theme.Preset.SlotShape == "Ring" then UDim2.fromOffset(8, 8) else UDim2.fromOffset(3, 3)
+		Ornament.badge(holder, tostring(i), badgeAt, 40)
+
+		local name = label(holder, "", 11)
+		name.Size = UDim2.new(1, 16, 0, 16)
+		name.Position = UDim2.new(0, -8, 0, SLOT + 5)
+		name.TextStrokeTransparency = 0.4
+		name.ZIndex = 4
+
+		slots[i] = { Frame = frame, Name = name, Icon = icon, Shade = shade, Timer = timer, Stroke = stroke, SpellId = nil, FlashUntil = 0 }
 	end
 end
 
@@ -189,8 +217,8 @@ local function build()
 	bars.BackgroundTransparency = 1
 	-- Centred above the spell slots so nothing overlaps on narrow windows.
 	bars.AnchorPoint = Vector2.new(0.5, 1)
-	bars.Position = UDim2.new(0.5, 0, 1, -108)
-	bars.Size = UDim2.fromOffset(260, 48)
+	bars.Position = UDim2.new(0.5, 0, 1, -104)
+	bars.Size = UDim2.fromOffset(276, 46)
 	bars.Parent = gui
 	healthBar = makeBar(bars, 0, COLORS.Health)
 	wardFill = Instance.new("Frame")
@@ -203,12 +231,20 @@ local function build()
 	wardFill.Parent = healthBar.Fill.Parent
 	corner(wardFill, 4)
 	manaBar = makeBar(bars, 26, COLORS.Mana)
+	local barScale = Instance.new("UIScale")
+	barScale.Parent = bars
+	local camera = workspace.CurrentCamera :: Camera
+	local function fitBars()
+		barScale.Scale = math.min(1, (camera.ViewportSize.X - 8) / bars.Size.X.Offset)
+	end
+	fitBars()
+	camera:GetPropertyChangedSignal("ViewportSize"):Connect(fitBars)
 
 	buildSlots(gui)
 
 	message = label(gui, "", 18)
 	message.AnchorPoint = Vector2.new(0.5, 1)
-	message.Position = UDim2.new(0.5, 0, 1, -164)
+	message.Position = UDim2.new(0.5, 0, 1, -158)
 	message.Size = UDim2.fromOffset(300, 24)
 	message.TextColor3 = COLORS.Fail
 	message.TextStrokeTransparency = 0.5
@@ -240,10 +276,17 @@ local function update()
 	for i, slot in slots do
 		local spell = SpellController:GetSpellInSlot(i)
 		if not spell then
+			if slot.SpellId ~= nil then
+				slot.SpellId = nil
+				Ornament.setSpellIcon(slot.Icon, nil)
+			end
 			slot.Name.Text = ""
-			slot.Shade.Size = UDim2.fromScale(1, 1)
 			slot.Timer.Text = ""
 			continue
+		end
+		if slot.SpellId ~= spell.Id then
+			slot.SpellId = spell.Id
+			Ornament.setSpellIcon(slot.Icon, spell.Id, spell.DisplayName, spell.Vfx.Color)
 		end
 		slot.Name.Text = spell.DisplayName
 		local remaining = SpellController:GetReadyAt(spell.Id) - t
@@ -256,10 +299,11 @@ local function update()
 		end
 		local affordable = mana >= spell.ManaCost
 		slot.Name.TextColor3 = if affordable then COLORS.Text else Color3.fromRGB(120, 130, 200)
+		slot.Icon.BackgroundTransparency = if affordable then 0.1 else 0.55
 		if clock < slot.FlashUntil then
 			slot.Stroke.Color = COLORS.Fail
 		else
-			slot.Stroke.Color = if affordable then Color3.fromRGB(90, 80, 120) else COLORS.Mana
+			slot.Stroke.Color = if affordable then SLOT_EDGE else COLORS.Mana
 		end
 	end
 
