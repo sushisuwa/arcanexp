@@ -485,11 +485,16 @@ function Vfx.castFlash(position: Vector3, spell: SpellDef)
 	})
 end
 
--- The server refused my cast: take the predicted ball back.
+-- The server refused my cast: take the predicted ball back, and show me again
+-- if it was a Blink that hid me.
 function Vfx.cancelPredicted(castId: number)
 	local visual = predicted[castId]
 	if visual then
 		destroyVisual(visual)
+	end
+	local me = Players.LocalPlayer.Character
+	if me then
+		Vfx.reappear(me)
 	end
 end
 
@@ -618,6 +623,116 @@ local function afterImage(character: Model, at: Vector3, color: Color3)
 			Particles.fadeOut(ghost, SV.BlinkGhostSeconds, { Transparency = 1, Size = d.Size * 1.15 })
 		end
 	end
+end
+
+-- Vanishing: a character hidden on this client only (body, gear, glows), for Blink.
+type Vanish = {
+	Started: number,
+	Until: number,
+	Modifiers: { [Instance]: number }, -- LocalTransparencyModifier before hiding
+	Toggled: { [Instance]: boolean }, -- Enabled before hiding (emitters, lights, highlights...)
+}
+local vanished: { [Model]: Vanish } = {}
+
+local function hidesByEnabled(d: Instance): boolean
+	return d:IsA("ParticleEmitter")
+		or d:IsA("Light")
+		or d:IsA("Highlight")
+		or d:IsA("Beam")
+		or d:IsA("Trail")
+		or d:IsA("BillboardGui")
+		or d:IsA("Fire")
+end
+
+-- Re-applied every frame, so parts added meanwhile (or anything resetting the
+-- modifier, like Roblox's camera) stay hidden.
+local function applyVanish(character: Model, v: Vanish)
+	for _, d in character:GetDescendants() do
+		if d:IsA("BasePart") or d:IsA("Decal") then
+			if v.Modifiers[d] == nil then
+				v.Modifiers[d] = d.LocalTransparencyModifier
+			end
+			d.LocalTransparencyModifier = 1
+		elseif hidesByEnabled(d) then
+			local any = d :: any
+			if v.Toggled[d] == nil then
+				v.Toggled[d] = any.Enabled
+			end
+			any.Enabled = false
+		end
+	end
+end
+
+local function endVanish(character: Model)
+	local v = vanished[character]
+	if not v then
+		return
+	end
+	vanished[character] = nil
+	for d, modifier in v.Modifiers do
+		if d.Parent then
+			(d :: any).LocalTransparencyModifier = modifier
+		end
+	end
+	for d, enabled in v.Toggled do
+		if d.Parent then
+			(d :: any).Enabled = enabled
+		end
+	end
+end
+
+-- Hide `character` here for `seconds` (extends an ongoing vanish).
+function Vfx.vanish(character: Model, seconds: number)
+	local clock = os.clock()
+	local v = vanished[character]
+	if v then
+		v.Until = math.max(v.Until, clock + seconds)
+	else
+		v = { Started = clock, Until = clock + seconds, Modifiers = {}, Toggled = {} }
+		vanished[character] = v
+	end
+	applyVanish(character, v)
+end
+
+-- When the vanish started (os.clock), or nil if the character isn't hidden.
+function Vfx.vanishStarted(character: Model): number?
+	local v = vanished[character]
+	return if v then v.Started else nil
+end
+
+-- Show the character again at `clock` (os.clock), or right away.
+function Vfx.reappear(character: Model, clock: number?)
+	local v = vanished[character]
+	if not v then
+		return
+	end
+	if clock and clock > os.clock() then
+		v.Until = clock
+	else
+		endVanish(character)
+	end
+end
+
+-- My own Blink, the moment I cast it: gone until the server's answer (or BlinkVanishMax).
+function Vfx.blinkVanishLocal(character: Model)
+	Vfx.vanish(character, SV.BlinkVanishMax)
+end
+
+-- The server confirmed a Blink: keep the caster hidden for the rest of
+-- BlinkVanishSeconds and return when (os.clock) they reappear.
+function Vfx.blinkHide(character: Model?): number
+	local clock = os.clock()
+	local reveal = clock + SV.BlinkVanishSeconds
+	if character then
+		local started = Vfx.vanishStarted(character)
+		if started then
+			-- Already hidden since my cast: count from then, but show the arrival.
+			reveal = math.max(started + SV.BlinkVanishSeconds, clock + 0.05)
+		end
+		Vfx.vanish(character, reveal - clock)
+		Vfx.reappear(character, reveal)
+	end
+	return reveal
 end
 
 function Vfx.blinkDepart(position: Vector3, color: Color3, character: Model?)
@@ -788,6 +903,14 @@ local function stepVisual(visual: Visual, playerCharacter: Model?)
 end
 
 RunService.RenderStepped:Connect(function()
+	local clock = os.clock()
+	for model, v in vanished do
+		if clock >= v.Until or not model.Parent then
+			endVanish(model)
+		else
+			applyVanish(model, v)
+		end
+	end
 	local character = Players.LocalPlayer.Character
 	for _, visual in predicted do
 		stepVisual(visual, character)

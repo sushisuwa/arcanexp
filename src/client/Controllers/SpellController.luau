@@ -127,6 +127,7 @@ local function playLocalEffects(castId: number, spell: SpellDef, aimPoint: Vecto
 		end)
 	elseif spell.Kind == "Blink" then
 		Vfx.blinkDepart(root.Position, spell.Vfx.Color, character)
+		Vfx.blinkVanishLocal(character)
 		Vfx.Cast:Fire(player.UserId, spell.Vfx.Color, spell.Id)
 	end
 	-- Ward: the server's bubble appears on everyone's screen, nothing to predict.
@@ -174,12 +175,18 @@ local function onSpellEffect(payload: Types.SpellEffectPayload)
 	end
 	local isMine = payload.CasterUserId == player.UserId
 	if spell.Kind == "Blink" and payload.From and payload.To then
+		local caster = if isMine then player.Character else Vfx.characterOf(payload.CasterUserId)
 		if not isMine then
-			Vfx.blinkDepart(payload.From, spell.Vfx.Color, Vfx.characterOf(payload.CasterUserId))
+			Vfx.blinkDepart(payload.From, spell.Vfx.Color, caster)
 			Vfx.Cast:Fire(payload.CasterUserId, spell.Vfx.Color, spell.Id)
 		end
 		Vfx.blinkTravel(payload.From, payload.To, spell.Vfx.Color)
-		Vfx.blinkArrive(payload.To, spell.Vfx.Color)
+		-- The caster vanishes for a split second and reappears with the arrival burst.
+		local to, color = payload.To, spell.Vfx.Color
+		local reveal = Vfx.blinkHide(caster)
+		task.delay(math.max(0, reveal - os.clock()), function()
+			Vfx.blinkArrive(to, color)
+		end)
 	elseif spell.Kind == "Ward" and payload.To then
 		Vfx.wardCast(payload.To, spell.Vfx.Color)
 		Vfx.Cast:Fire(payload.CasterUserId, spell.Vfx.Color, spell.Id)
