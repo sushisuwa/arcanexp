@@ -203,7 +203,7 @@ local function complete(player: Player, channel: Channel)
 	portal.Parent = fxFolder
 	notify(player, { Kind = "Completed", Exit = channel.Exit })
 	-- The beam stays up while the portal is open.
-	local squad = player:GetAttribute("Squad")
+	local squad = player:GetAttribute("SquadId")
 	table.insert(portals, {
 		Owner = player,
 		Exit = channel.Exit,
@@ -394,7 +394,7 @@ local function step()
 		local squads: { [Player]: string } = { [portal.Owner] = portal.Squad }
 		for raider in raiders do
 			local root = getRoot(raider)
-			local squad = raider:GetAttribute("Squad")
+			local squad = raider:GetAttribute("SquadId")
 			if root and isAlive(raider) and type(squad) == "string" then
 				positions[raider] = root.Position
 				squads[raider] = squad

@@ -47,7 +47,7 @@ Everything the doc doesn't pin down is marked `GUESS` in the configs. The notabl
 - **Rift Scroll** is consumed when its channel completes, not when it starts, so a broken channel keeps the scroll.
 - **Other things that break a channel**: dying, being downed (milestone 7), the Waystone's wing collapsing, standing in a collapsed room, the raid ending.
 - **The portal** opens around the channeller, and the 8-stud squad radius is measured from there.
-- **Squads**: every wizard is a solo squad for now (`Squad` attribute = their UserId). Grouping Roblox parties is left for when squads matter (milestone 7's downed/revive).
+- **Squads**: every wizard is a solo squad for now (`SquadId` attribute = their UserId, the same attribute combat uses for friendly fire). Grouping Roblox parties is left for when squads matter (milestone 7's downed/revive).
 - **The raid ends early when empty** (`EndRaidWhenEmpty`), so nobody waits on an empty ruin until 12:00.
 - **Stash** lives in server memory (survives dying and new rounds, not leaving the server) until milestone 8.
 - **Results** show for 12 s; your own card for 8 s.

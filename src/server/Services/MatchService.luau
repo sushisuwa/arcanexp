@@ -15,7 +15,7 @@
 
 	Replicated state: ReplicatedStorage.MatchState attributes Phase, PhaseEndsAt
 	(server time, 0 = none), Queued, MaxRaidPlayers, Round, RaidersInside, Seed;
-	player attributes Queued, InRaid, Squad.
+	player attributes Queued, InRaid, SquadId.
 
 	Public API:
 		MatchService:GetPhase() -> Phase
@@ -257,7 +257,7 @@ local function runRaid(timeScale: number?)
 			RaidTime = 0,
 		}
 		-- Every wizard is their own squad until parties arrive (Config/Match.SquadsFromParties).
-		player:SetAttribute("Squad", tostring(player.UserId))
+		player:SetAttribute("SquadId", tostring(player.UserId))
 		player:SetAttribute("InRaid", true)
 		lostBags[player] = nil
 	end

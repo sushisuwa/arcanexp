@@ -3,7 +3,8 @@
 	ExitFx: what an extraction looks like (server side, so every player sees it).
 
 	- beam(): the light beam that rises from an exit while someone channels it
-	  (DOC: visible to every player within 150 studs). Tagged "ExtractionBeam";
+	  (DOC: visible to every player within 150 studs), drawn through walls and the
+	  ruin's ceiling with a Highlight. Tagged "ExtractionBeam";
 	  each client hides beams farther than 150 studs from its own character
 	  (ExtractionController), so the server never has to pick viewers.
 	- portal(): the rift that stays open 3 s after a channel completes.
@@ -106,6 +107,17 @@ function ExitFx.beam(floorPoint: Vector3, color: Color3, exitKind: string): Mode
 		Transparency = 0.4,
 	})
 	pulse:Play()
+
+	-- The ruin has a ceiling and walls, so the beam also draws through them (like the
+	-- Blazing aura). Clients switch this off for beams more than 150 studs away.
+	local through = Instance.new("Highlight")
+	through.Name = "ThroughWalls"
+	through.Adornee = model
+	through.FillColor = color
+	through.FillTransparency = 0.55
+	through.OutlineTransparency = 1
+	through.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+	through.Parent = model
 
 	CollectionService:AddTag(model, BEAM_TAG)
 	return model

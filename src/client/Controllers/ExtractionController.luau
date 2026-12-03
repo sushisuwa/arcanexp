@@ -105,7 +105,7 @@ local function updateBeams()
 		for _, d in beam:GetDescendants() do
 			if d:IsA("BasePart") then
 				d.LocalTransparencyModifier = if visible then 0 else 1
-			elseif d:IsA("ParticleEmitter") or d:IsA("Light") then
+			elseif d:IsA("ParticleEmitter") or d:IsA("Light") or d:IsA("Highlight") then
 				d.Enabled = visible
 			end
 		end
