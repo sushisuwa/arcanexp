@@ -380,12 +380,17 @@ local function onGearLost(player: Player, kept: { BagItem }, dropped: { BagItem 
 	for _, item in kept do
 		table.insert(keptNames, ItemInfo.name(item))
 	end
-	local text = if #lostNames > 0 then `Lost: {table.concat(lostNames, ", ")}.` else "Your bag is lost."
-	if #keptNames > 0 then
-		text ..= ` Soulbound, kept: {table.concat(keptNames, ", ")}.`
+	-- LootService already says the bag was lost; this notice is only about the gear.
+	local parts: { string } = {}
+	if #lostNames > 0 then
+		table.insert(parts, `Gear lost: {table.concat(lostNames, ", ")}.`)
 	end
-	push(player, { Kind = "Lost", Text = text }, nil)
-	print(`[TowerService] {player.Name} died: {text}`)
+	if #keptNames > 0 then
+		table.insert(parts, `Soulbound, kept: {table.concat(keptNames, ", ")}.`)
+	end
+	local text = table.concat(parts, " ")
+	push(player, if text ~= "" then { Kind = "Lost", Text = text } else nil, nil)
+	print(`[TowerService] {player.Name} died: {if text ~= "" then text else "no gear"}`)
 end
 
 -- Service lifecycle --------------------------------------------------------------------------------

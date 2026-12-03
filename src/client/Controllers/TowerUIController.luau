@@ -511,7 +511,7 @@ end
 refresh = function()
 	aetherLabel.Text = `{view.Aether} Aether`
 	chipLabel.Text = `{view.Aether} Aether  ·  Stash {#view.Stash}/{view.StashSlots}`
-	chip.Visible = view.Loaded and not view.InRaid
+	chip.Visible = view.Loaded and not view.InRaid and openStation == nil
 	if not openStation then
 		return
 	end
@@ -726,16 +726,24 @@ end
 local function buildChip()
 	chip = Instance.new("Frame")
 	chip.Name = "AetherChip"
-	chip.AnchorPoint = Vector2.new(1, 0)
-	chip.Position = UDim2.new(1, -10, 0, 52)
-	chip.Size = UDim2.fromOffset(190, 24)
+	-- Top left, under the Resonance badge, so it never covers the banner in the middle.
+	chip.Position = UDim2.fromOffset(10, 210)
+	chip.Size = UDim2.fromOffset(170, 22)
 	chip.BackgroundColor3 = COLORS.Panel
 	chip.BackgroundTransparency = 0.2
 	chip.Visible = false
-	chip.Parent = gui
+	-- Its own layer under the other HUDs (DisplayOrder 3), so raid result cards cover it.
+	local layer = Instance.new("ScreenGui")
+	layer.Name = "AetherChipUI"
+	layer.ResetOnSpawn = false
+	layer.IgnoreGuiInset = true
+	layer.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
+	layer.DisplayOrder = 3
+	layer.Parent = gui.Parent
+	chip.Parent = layer
 	corner(chip, 6)
 	stroke(chip, COLORS.Aether, 1)
-	chipLabel = text(chip, "", 12)
+	chipLabel = text(chip, "", 11)
 	chipLabel.TextColor3 = COLORS.Aether
 	chipLabel.TextXAlignment = Enum.TextXAlignment.Center
 	chipLabel.Size = UDim2.fromScale(1, 1)
@@ -770,7 +778,14 @@ local function buildReveal()
 	arrow.ZIndex = 11
 	revealTo = text(reveal, "", 24, Enum.Font.GothamBlack)
 	revealTo.TextXAlignment = Enum.TextXAlignment.Center
-	revealTo.Position = UDim2.fromOffset(0, 46)
+	revealTo.Position = UDim2.fromOffset(8, 46)
+	revealTo.Size = UDim2.new(1, -16, 0, 28)
+	-- Long names ("Legendary Wellspring Locket") shrink to fit instead of clipping.
+	revealTo.TextWrapped = false
+	revealTo.TextScaled = true
+	local fit = Instance.new("UITextSizeConstraint")
+	fit.MaxTextSize = 24
+	fit.Parent = revealTo
 	revealTo.TextStrokeTransparency = 0.5
 	revealTo.ZIndex = 11
 	revealBonus = text(reveal, "", 13)

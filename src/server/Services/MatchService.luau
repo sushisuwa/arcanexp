@@ -424,7 +424,9 @@ function MatchService:Init()
 	lobby.setModeText(raidMode)
 
 	LootService.BagLost:Connect(function(player: Player, items: { BagItem })
-		if raid and raid.Results[player] then
+		-- A repeat Died event (the ragdoll goes Dead -> Physics -> Dead) empties an already
+		-- empty bag: keep the real list for the result card.
+		if raid and raid.Results[player] and (#items > 0 or lostBags[player] == nil) then
 			lostBags[player] = items
 		end
 	end)

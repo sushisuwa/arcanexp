@@ -225,6 +225,7 @@ function DebugService:Start()
 				if slot then
 					data.Spells[slot] = ""
 				end
+				CombatService:SetLoadout(a, data.Spells)
 				PlayerData.save(a)
 				PlayerData.changed(a)
 				return true
@@ -256,7 +257,8 @@ function DebugService:Start()
 			local target = station.Model:GetPivot().Position
 			local away = station.Point - Vector3.new(target.X, station.Point.Y, target.Z)
 			local at = station.Point + Vector3.new(0, 3, 0) + (if away.Magnitude > 0.1 then away.Unit * 3 else Vector3.zero)
-			(character :: Model):PivotTo(CFrame.lookAt(at, Vector3.new(target.X, at.Y, target.Z)))
+			local model = character :: Model
+			model:PivotTo(CFrame.lookAt(at, Vector3.new(target.X, at.Y, target.Z)))
 			return true
 		elseif command == "tower" and isPlayer and type(b) == "string" then
 			return TowerService:Act(a, b, c, nil)

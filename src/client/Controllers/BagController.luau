@@ -220,6 +220,10 @@ local function toast(message: string, color: Color3)
 	toastOrder += 1
 	local l = text(toastList, message, 16)
 	l.TextXAlignment = Enum.TextXAlignment.Center
+	-- Long notices (what a death cost) wrap onto a second line instead of running off screen.
+	l.TextWrapped = true
+	l.Size = UDim2.new(1, 0, 0, 0)
+	l.AutomaticSize = Enum.AutomaticSize.Y
 	l.TextColor3 = color
 	l.TextStrokeTransparency = 0.35
 	l.LayoutOrder = toastOrder

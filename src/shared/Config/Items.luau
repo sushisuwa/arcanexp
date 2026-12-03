@@ -23,7 +23,7 @@ Items.Definitions = {
 		MaxStack = 1, -- DOC
 		Usable = false,
 		Color = Color3.fromRGB(214, 170, 72),
-		Description = "Unidentified until extracted. Adds Resonance while carried.",
+		Description = "Unidentified. Extract it, then reveal it at the Identify Altar.",
 	},
 	SpellPage = {
 		Kind = "SpellPage",
@@ -31,7 +31,7 @@ Items.Definitions = {
 		MaxStack = 1, -- DOC
 		Usable = true, -- DOC: castable from the bag. Use readies it; key 5 casts it (DeathService)
 		Color = Color3.fromRGB(236, 224, 190),
-		Description = "A spell with 3 charges. Use readies it, then press 5 to cast. Extract it to study in the Tower.",
+		Description = "Use readies the spell, then press 5 to cast. Extract it to study at the Research Desk.",
 	},
 	AetherShards = {
 		Kind = "AetherShards",
