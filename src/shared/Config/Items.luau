@@ -60,7 +60,7 @@ Items.Definitions = {
 		Kind = "RiftScroll",
 		DisplayName = "Rift Scroll",
 		MaxStack = 1, -- DOC
-		Usable = false, -- opens a personal portal once extraction exists (milestone 6)
+		Usable = true, -- Use from the bag starts a 15 s channel (ExtractionService)
 		Color = Color3.fromRGB(190, 90, 255),
 		Description = "Rare. Opens a personal extraction portal anywhere.",
 	},

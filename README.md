@@ -40,6 +40,8 @@ In Studio only, two BindableFunctions drive the real thing:
 
 - Enemies: `ArcaneServerDebug:Invoke("spawnEnemy", "AnimatedArmor", floorPoint)` (or `"ArcaneWisp"`, `"Mimic"`),
   `("enemies")`, `("clearEnemies")`.
+- Round loop: `ArcaneServerDebug:Invoke("startRaid", 6)` (everyone in, x6 speed), `("match")`, `("endRaid")`,
+  `("extract", player, "Waystone")`, `("stash", player)`, `("queue", player, true)`.
 
 Tests: `require(game.ServerStorage.Tests.ruin.RunRuinTests)()`, `require(game.ServerStorage.Tests.loot.RunLootTests)()`
 and `require(game.ServerStorage.Tests.enemies.RunEnemyTests)()`.

@@ -19,9 +19,11 @@ local Raid: RuinTypes.RaidConfig = {
 	CracksPerRoom = 4,
 	RumbleIntensity = 0.006, -- radians of camera shake while you stand in a warned area
 
-	-- Studio testing only (ignored on live servers). MatchService replaces this in milestone 6.
-	DebugAutoStartInStudio = true, -- build a ruin, teleport players in and start the timer on Play
-	DebugTimeScale = 1, -- set to e.g. 20 to watch a whole 12-minute raid in 36 seconds
+	-- Studio testing only (ignored on live servers).
+	-- MatchService runs the real round loop now. Turn this on (and MatchService off) only to
+	-- test the ruin alone: build a ruin, teleport players in and start the timer on Play.
+	DebugAutoStartInStudio = false,
+	DebugTimeScale = 1, -- raids started in Studio run this fast, e.g. 20 = a 12-minute raid in 36 seconds
 	DebugLoop = true, -- build a fresh ruin after the last one collapses
 	DebugLoopDelay = 10,
 }

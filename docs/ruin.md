@@ -20,7 +20,8 @@
 
 ## Running it
 
-- **Play in Studio**: with `Config.Raid.DebugAutoStartInStudio = true`, RuinService builds a ruin
+- **Play in Studio**: MatchService runs the real round loop now (see `docs/extraction.md`). To test the ruin
+  alone, set `Config.Raid.DebugAutoStartInStudio = true` (and remove MatchService); RuinService then builds a ruin
   at Y = -200, teleports everyone into the 4 spawn rooms and starts the 12-minute timer. Set
   `DebugTimeScale = 20` to watch a whole raid in 36 seconds. The seed and an ASCII map are
   printed to Output, so any ruin can be rebuilt with `RuinService:BuildRuin(seed)`.
