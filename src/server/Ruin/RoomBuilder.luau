@@ -8,6 +8,9 @@
 	and Attachment markers on the Floor for later milestones:
 	  LootSpot, MimicSpot, EnemySpot, PlayerSpawn, WaystoneSpot.
 
+	RoomDressing then adds the detail layer (trim, ceiling, torches, banners,
+	dressed props); see RoomDressing.luau and Config/Visuals.
+
 	Hand-built Studio models can replace the greybox later: only this file changes.
 ]]
 
@@ -17,6 +20,7 @@ local Shared = ReplicatedStorage.Shared
 local RuinTypes = require(Shared.RuinTypes)
 local SeededRandom = require(Shared.SeededRandom)
 local RuinGrid = require(Shared.Ruin.RuinGrid)
+local RoomDressing = require(script.Parent.RoomDressing)
 
 type Layout = RuinTypes.Layout
 type Cell = RuinTypes.Cell
@@ -36,6 +40,7 @@ export type BuiltRuin = {
 }
 
 local MARKER_SALT = 1000
+local DRESSING_SALT = 2000
 
 local RoomBuilder = {}
 
@@ -218,11 +223,15 @@ function RoomBuilder.build(layout: Layout, cfg: RoomsConfig, origin: Vector3): B
 		)
 		room.PrimaryPart = floor
 
+		local walls: { RoomDressing.WallKind } = {}
 		for dir = 1, 4 do
 			local n = RuinGrid.neighborIndex(cell.index, dir, size)
 			local internalSanctum = n ~= nil and cell.ring == "Sanctum" and layout.cells[n].ring == "Sanctum"
-			if not internalSanctum then
+			if internalSanctum then
+				walls[dir] = "none"
+			else
 				buildWall(room, center, dir, cell.doors[dir], cfg, wallColor, wallMat)
+				walls[dir] = if cell.doors[dir] then "door" else "solid"
 			end
 		end
 
@@ -306,6 +315,18 @@ function RoomBuilder.build(layout: Layout, cfg: RoomsConfig, origin: Vector3): B
 			addMarker(floor, "FinalPortalSpot", sanctumCenter)
 			finalPortal = portal
 		end
+
+		RoomDressing.dress({
+			room = room,
+			center = center,
+			cell = cell,
+			cfg = cfg,
+			walls = walls,
+			wallColor = wallColor,
+			wallMaterial = wallMat,
+			floorColor = floor.Color,
+			rng = SeededRandom.new(SeededRandom.derive(layout.seed, DRESSING_SALT + cell.index)),
+		})
 
 		room.Parent = roomsFolder
 		rooms[cell.index] = room
