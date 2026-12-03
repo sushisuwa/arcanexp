@@ -22,8 +22,7 @@ local Shared = ReplicatedStorage.Shared
 local Net = require(Shared.Net)
 local MatchTypes = require(Shared.MatchTypes)
 local LootTypes = require(Shared.LootTypes)
-local ItemsConfig = require(Shared.Config.Items)
-local RelicsConfig = require(Shared.Config.Relics)
+local ItemInfo = require(Shared.Tower.ItemInfo)
 local ExtractionConfig = require(Shared.Config.Extraction)
 local MatchConfig = require(Shared.Config.Match)
 local RoundRules = require(Shared.Match.RoundRules)
@@ -74,20 +73,11 @@ local function outcomeColor(outcome: string): Color3
 end
 
 local function itemText(item: BagItem): (string, Color3)
-	local def = ItemsConfig.get(item.Kind)
-	local name = if def then def.DisplayName else item.Kind
-	local color = if def then def.Color else COLORS.Text
-	if item.Kind == "Relic" and item.Rarity then
-		local rarity = RelicsConfig.rarity(item.Rarity)
-		name = `{item.Rarity} Relic`
-		color = if rarity then rarity.Color else color
-	elseif item.Kind == "SpellPage" and item.SpellId then
-		name = `Spell Page: {item.SpellId}`
-	end
+	local name = ItemInfo.name(item)
 	if item.Count > 1 then
 		name ..= ` x{item.Count}`
 	end
-	return name, color
+	return name, ItemInfo.color(item)
 end
 
 local function text(parent: Instance, name: string, value: string, size: number, color: Color3, height: number, font: Enum.Font?): TextLabel

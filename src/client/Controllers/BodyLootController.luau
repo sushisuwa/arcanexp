@@ -16,8 +16,7 @@ local Shared = ReplicatedStorage.Shared
 local Net = require(Shared.Net)
 local LootTypes = require(Shared.LootTypes)
 local DeathTypes = require(Shared.DeathTypes)
-local ItemsConfig = require(Shared.Config.Items)
-local RelicsConfig = require(Shared.Config.Relics)
+local ItemInfo = require(Shared.Tower.ItemInfo)
 local BagController = require(script.Parent.BagController)
 local CameraController = require(script.Parent.CameraController)
 local InputController = require(script.Parent.InputController)
@@ -83,14 +82,7 @@ local function button(parent: Instance, value: string, color: Color3?): TextButt
 end
 
 local function itemColor(item: BagItem): Color3
-	if item.Kind == "Relic" and item.Rarity then
-		local rarity = RelicsConfig.rarity(item.Rarity)
-		if rarity then
-			return rarity.Color
-		end
-	end
-	local def = ItemsConfig.get(item.Kind)
-	return if def then def.Color else COLORS.Text
+	return ItemInfo.color(item)
 end
 
 local function setOpen(open: boolean)

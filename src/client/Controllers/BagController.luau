@@ -25,9 +25,9 @@ local Signal = require(Shared.Signal)
 local LootTypes = require(Shared.LootTypes)
 local ItemsConfig = require(Shared.Config.Items)
 local RelicsConfig = require(Shared.Config.Relics)
-local SpellsConfig = require(Shared.Config.Spells)
 local Bag = require(Shared.Loot.Bag)
 local Resonance = require(Shared.Loot.Resonance)
+local ItemInfo = require(Shared.Tower.ItemInfo)
 local InputController = require(script.Parent.InputController)
 local CameraController = require(script.Parent.CameraController)
 
@@ -85,27 +85,15 @@ local dropButton: TextButton
 -- Names ------------------------------------------------------------------------
 
 local function rarityColor(item: BagItem): Color3?
-	if item.Kind == "Relic" and item.Rarity then
-		local def = RelicsConfig.rarity(item.Rarity)
-		return if def then def.Color else nil
-	end
-	return nil
+	return ItemInfo.rarityColor(item)
 end
 
 function BagController.itemName(item: BagItem): string
-	if item.Kind == "Relic" then
-		return `{item.Rarity or "Unknown"} Relic`
-	elseif item.Kind == "SpellPage" then
-		local spell = if item.SpellId then SpellsConfig.get(item.SpellId) else nil
-		return `Page: {if spell then spell.DisplayName else "?"}`
-	end
-	local def = ItemsConfig.get(item.Kind)
-	return if def then def.DisplayName else item.Kind
+	return ItemInfo.name(item)
 end
 
 local function itemColor(item: BagItem): Color3
-	local def = ItemsConfig.get(item.Kind)
-	return rarityColor(item) or (if def then def.Color else COLORS.Text)
+	return ItemInfo.color(item)
 end
 
 -- GUI helpers --------------------------------------------------------------------
@@ -232,6 +220,10 @@ local function toast(message: string, color: Color3)
 	toastOrder += 1
 	local l = text(toastList, message, 16)
 	l.TextXAlignment = Enum.TextXAlignment.Center
+	-- Long notices (what a death cost) wrap onto a second line instead of running off screen.
+	l.TextWrapped = true
+	l.Size = UDim2.new(1, 0, 0, 0)
+	l.AutomaticSize = Enum.AutomaticSize.Y
 	l.TextColor3 = color
 	l.TextStrokeTransparency = 0.35
 	l.LayoutOrder = toastOrder
@@ -427,15 +419,7 @@ refreshPanel = function()
 		local def = ItemsConfig.get(item.Kind)
 		detailName.Text = BagController.itemName(item) .. (if item.Count > 1 then ` x{item.Count}` else "")
 		detailName.TextColor3 = itemColor(item)
-		local lines = if def then def.Description else ""
-		local adds = Bag.itemResonance(item)
-		if adds > 0 then
-			lines = `+{adds} Resonance. {lines}`
-		end
-		if item.Kind == "SpellPage" and item.Charges then
-			lines = `{item.Charges} charges. {lines}`
-		end
-		detailText.Text = lines
+		detailText.Text = ItemInfo.describe(item)
 		useButton.Visible = def ~= nil and def.Usable
 		-- Spell Pages aren't used up: Use readies one for key 5 (milestone 7).
 		useButton.Text = if item.Kind == "SpellPage" then "Ready (key 5)" else "Use"

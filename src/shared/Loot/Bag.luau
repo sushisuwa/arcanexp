@@ -35,6 +35,7 @@ local function canMerge(a: BagItem, b: BagItem): boolean
 		and a.Rarity == b.Rarity
 		and a.SpellId == b.SpellId
 		and a.Charges == b.Charges
+		and a.ItemId == b.ItemId
 end
 
 function Bag.copyItem(item: BagItem): BagItem
@@ -45,6 +46,7 @@ function Bag.copyItem(item: BagItem): BagItem
 		Rarity = item.Rarity,
 		SpellId = item.SpellId,
 		Charges = item.Charges,
+		ItemId = item.ItemId,
 	}
 end
 

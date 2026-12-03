@@ -14,6 +14,9 @@
 --   PlayerScripts.ArcaneDebug:Invoke("holdPrompt", prompt, seconds?)  -- hold F on a ProximityPrompt
 --   PlayerScripts.ArcaneDebug:Invoke("bodyAction", "Take"|"TakeAll"|"Close", index?)  -- the open loot bag
 --   PlayerScripts.ArcaneDebug:Invoke("bodyLoot")        -- { BodyId, Items } of the open loot bag
+--   PlayerScripts.ArcaneDebug:Invoke("towerView")       -- the Tower view (stash, loadout, Aether) as this client sees it
+--   PlayerScripts.ArcaneDebug:Invoke("towerOpen", "Stash" | "Wardrobe" | "Altar" | "Desk" | nil)  -- open/close a panel
+--   PlayerScripts.ArcaneDebug:Invoke("towerSelect", stashId)  -- select an item in the open panel
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -25,6 +28,7 @@ local SpellController = require(script.Parent.SpellController)
 local BagController = require(script.Parent.BagController)
 local AuraController = require(script.Parent.AuraController)
 local BodyLootController = require(script.Parent.BodyLootController)
+local TowerUIController = require(script.Parent.TowerUIController)
 
 local DebugController = {
 	Priority = 100,
@@ -96,6 +100,14 @@ function DebugController:Start()
 		elseif command == "bodyLoot" then
 			local id, items = BodyLootController:GetOpen()
 			return { BodyId = id, Items = items }
+		elseif command == "towerView" then
+			return TowerUIController:GetView()
+		elseif command == "towerOpen" then
+			TowerUIController:Open(if type(arg) == "string" then arg :: any else nil)
+			return true
+		elseif command == "towerSelect" then
+			TowerUIController:Select(if type(arg) == "number" then arg else nil)
+			return true
 		end
 		return false
 	end

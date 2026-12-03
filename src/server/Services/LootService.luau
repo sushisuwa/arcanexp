@@ -21,7 +21,8 @@
 		LootService:GetBag(player) -> BagSlots (copy)
 		LootService:GetResonance(player) -> number
 		LootService:GetTier(player) -> TierDef          -- enemies use NoticeRange / NoticeRoomRadius
-		LootService:GiveItem(player, item) -> number added
+		LootService:GiveItem(player, item, silent?) -> number added
+		LootService:NewUid() -> number
 		LootService:TakeAll(player) -> { BagItem }      -- extraction / death drops (milestones 6-7)
 		LootService:RemoveItem(player, uid) -> BagItem? -- e.g. a Rift Scroll consumed by its channel
 		LootService:UseCharge(player, uid) -> number?   -- a Spell Page cast; returns charges left (milestone 7)
@@ -559,7 +560,8 @@ function LootService:GetTier(player: Player): TierDef
 	return Resonance.tierFor(Bag.resonance(getBag(player)))
 end
 
-function LootService:GiveItem(player: Player, item: BagItem): number
+-- `silent` skips the pickup toast (the Tower filling your bag at raid start).
+function LootService:GiveItem(player: Player, item: BagItem, silent: boolean?): number
 	local copy = Bag.copyItem(item)
 	if copy.Uid == 0 then
 		copy.Uid = newUid()
@@ -571,9 +573,14 @@ function LootService:GiveItem(player: Player, item: BagItem): number
 		end
 		local got = Bag.copyItem(copy)
 		got.Count = added
-		pushBag(player, { Kind = "PickedUp", Item = got, Count = added })
+		pushBag(player, if silent then nil else { Kind = "PickedUp", Item = got, Count = added })
 	end
 	return added
+end
+
+-- A fresh server-unique item uid (TowerService gives raid gear one).
+function LootService:NewUid(): number
+	return newUid()
 end
 
 function LootService:TakeAll(player: Player): { BagItem }

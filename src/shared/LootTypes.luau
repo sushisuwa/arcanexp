@@ -2,7 +2,17 @@
 -- Type definitions for loot, the raid bag and Resonance (milestone 4).
 -- Combat types live in Shared/Types.luau, ruin types in Shared/RuinTypes.luau.
 
-export type ItemKind = "Relic" | "SpellPage" | "AetherShards" | "ManaPotion" | "HealingDraught" | "RiftScroll"
+export type ItemKind =
+	"Relic"
+	| "SpellPage"
+	| "AetherShards"
+	| "ManaPotion"
+	| "HealingDraught"
+	| "RiftScroll"
+	-- Milestone 8: what identified relics become (Tower Identify Altar).
+	| "StaffCore"
+	| "Trinket"
+	| "ResearchNotes"
 export type Rarity = "Common" | "Uncommon" | "Rare" | "Legendary"
 export type TierId = "Dim" | "Glowing" | "Blazing"
 
@@ -15,6 +25,7 @@ export type BagItem = {
 	Rarity: Rarity?, -- relics only
 	SpellId: string?, -- spell pages only
 	Charges: number?, -- spell pages only
+	ItemId: string?, -- staff cores and trinkets: which one (Config/Items.StaffCores / Trinkets)
 }
 
 -- What a relic really is. Rolled on the server at pickup and never sent to the
@@ -24,6 +35,7 @@ export type RelicIdentity = {
 	Kind: RelicIdentityKind,
 	Rarity: Rarity,
 	AetherValue: number, -- what it sells for (Cursed relics are worth little)
+	ItemId: string?, -- StaffCore / Trinket: which one (milestone 8)
 }
 
 -- Bag slots are an array of BagSlotCount entries; false is an empty slot.
@@ -58,6 +70,19 @@ export type ItemDef = {
 	Usable: boolean, -- can be used from the bag in a raid (potions)
 	Color: Color3, -- greybox colour in the world and the bag icon
 	Description: string,
+}
+
+-- Staff cores and trinkets (design doc: "Each staff core gives one bonus ...,
+-- defined in Config/Items"; trinkets give "a small passive").
+export type GearStat = "SpellDamage" | "MaxMana" | "Cooldown" | "ManaRegen" | "MaxHealth" | "WalkSpeed"
+export type GearDef = {
+	Id: string,
+	Kind: "StaffCore" | "Trinket",
+	DisplayName: string,
+	Stat: GearStat,
+	Amount: number, -- at Uncommon; scaled by Config/Items.GearRarityScale
+	Color: Color3,
+	Blurb: string,
 }
 
 export type RarityDef = {

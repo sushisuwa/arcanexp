@@ -87,7 +87,14 @@ function LootRoller.rollIdentity(rng: SeededRandom, rarity: Rarity): RelicIdenti
 	local weights = RelicsConfig.IdentityWeights[rarity]
 	local kind: RelicIdentityKind = (if weights then rng:WeightedPick(weights) else nil) or "Aether"
 	local range = RelicsConfig.AetherValue[rarity] or RelicsConfig.AetherValue.Common
-	return { Kind = kind, Rarity = rarity, AetherValue = rng:NextInteger(range.min, range.max) }
+	local identity: RelicIdentity = { Kind = kind, Rarity = rarity, AetherValue = rng:NextInteger(range.min, range.max) }
+	-- Milestone 8: which staff core or trinket it is (rolled after the rest, so the
+	-- earlier rolls in the stream are unchanged).
+	if kind == "StaffCore" or kind == "Trinket" then
+		local ids = ItemsConfig.gearIds(kind)
+		identity.ItemId = ids[rng:NextInteger(1, #ids)]
+	end
+	return identity
 end
 
 return LootRoller

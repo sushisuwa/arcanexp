@@ -16,6 +16,7 @@ local Controls = require(Shared.Config.Controls)
 local ItemsConfig = require(Shared.Config.Items)
 local SpellsConfig = require(Shared.Config.Spells)
 local LootTypes = require(Shared.LootTypes)
+local ItemInfo = require(Shared.Tower.ItemInfo)
 
 type BagItem = LootTypes.BagItem
 
@@ -61,6 +62,8 @@ function Pickups.describe(item: BagItem): string
 		name = `{name}: {if spell then spell.DisplayName else item.SpellId}`
 	elseif item.Kind == "Relic" then
 		name = "Relic Chest"
+	elseif item.Kind == "StaffCore" or item.Kind == "Trinket" or item.Kind == "ResearchNotes" then
+		name = ItemInfo.name(item)
 	end
 	if item.Count > 1 then
 		name = `{name} x{item.Count}`
@@ -101,6 +104,24 @@ function Pickups.build(item: BagItem, floorPoint: Vector3, yaw: number): (Model,
 		root = part(model, "Page", Vector3.new(1.6, 0.08, 2.1), base * CFrame.new(0, 1.6, 0) * CFrame.Angles(math.rad(-20), 0, 0), color, Enum.Material.SmoothPlastic)
 		local rune = part(model, "Rune", Vector3.new(0.8, 0.1, 0.8), root.CFrame * CFrame.new(0, 0.01, 0), Color3.fromRGB(90, 160, 255), Enum.Material.Neon)
 		glow(rune, rune.Color, 7, 1)
+	elseif item.Kind == "StaffCore" or item.Kind == "Trinket" then
+		-- A gem on a little brass stand (cores) or a pendant on a chain (trinkets).
+		local gem = ItemInfo.color(item)
+		local brass = Color3.fromRGB(190, 150, 80)
+		local stand = part(model, "Stand", Vector3.new(0.4, 1.2, 1.2), base * CFrame.new(0, 0.2, 0) * CFrame.Angles(0, 0, math.rad(90)), brass, Enum.Material.Metal)
+		stand.Shape = Enum.PartType.Cylinder
+		if item.Kind == "StaffCore" then
+			root = part(model, "Core", Vector3.new(0.8, 1.3, 0.8), base * CFrame.new(0, 1.2, 0) * CFrame.Angles(0, math.rad(45), 0), gem, Enum.Material.Neon)
+		else
+			root = part(model, "Pendant", Vector3.new(0.9, 0.9, 0.25), base * CFrame.new(0, 1.1, 0), gem, Enum.Material.Neon)
+			root.Shape = Enum.PartType.Ball
+			part(model, "Chain", Vector3.new(0.08, 0.9, 0.08), base * CFrame.new(0, 1.8, 0), brass, Enum.Material.Metal)
+		end
+		glow(root, gem, 7, 1)
+	elseif item.Kind == "ResearchNotes" then
+		root = part(model, "Notes", Vector3.new(1.4, 0.4, 1.8), base * CFrame.new(0, 0.2, 0), Color3.fromRGB(90, 70, 50), Enum.Material.Fabric)
+		local page = part(model, "Page", Vector3.new(1.2, 0.08, 1.6), base * CFrame.new(0, 0.44, 0), color, Enum.Material.SmoothPlastic)
+		glow(page, color, 6, 0.7)
 	else -- RiftScroll and anything new
 		root = part(model, "Scroll", Vector3.new(2.2, 0.6, 0.6), base * CFrame.new(0, 0.5, 0), color, Enum.Material.Neon)
 		root.Shape = Enum.PartType.Cylinder

@@ -57,6 +57,7 @@ local CombatService = require(script.Parent.CombatService)
 local LootService = require(script.Parent.LootService)
 local EnemyService = require(script.Parent.EnemyService)
 local ExtractionService = require(script.Parent.ExtractionService)
+local RaidGear = require(script.Parent.Parent.Tower.RaidGear)
 
 type BagItem = LootTypes.BagItem
 type Phase = MatchTypes.Phase
@@ -191,8 +192,12 @@ local function onRaiderDied(player: Player)
 	local outcome = RoundRules.deathOutcome(inCollapse, current.Collapsed)
 	-- LootService empties the bag on the same Died event; give its BagLost a moment to land.
 	task.wait(0.1)
-	local lost = lostBags[player] or {}
+	local lost = table.clone(lostBags[player] or {})
 	lostBags[player] = nil
+	-- Milestone 8: the staff core / trinket that wasn't soulbound is lost too.
+	for _, item in RaidGear.lostItems(player) do
+		table.insert(lost, item)
+	end
 	finishRun(player, outcome, lost, nil, nil)
 end
 
@@ -419,7 +424,9 @@ function MatchService:Init()
 	lobby.setModeText(raidMode)
 
 	LootService.BagLost:Connect(function(player: Player, items: { BagItem })
-		if raid and raid.Results[player] then
+		-- A repeat Died event (the ragdoll goes Dead -> Physics -> Dead) empties an already
+		-- empty bag: keep the real list for the result card.
+		if raid and raid.Results[player] and (#items > 0 or lostBags[player] == nil) then
 			lostBags[player] = items
 		end
 	end)
@@ -444,6 +451,10 @@ end
 function MatchService:Start()
 	lobby.portalPrompt.Triggered:Connect(function(player: Player)
 		if not RoundRules.canQueue(phase) then
+			return
+		end
+		-- Milestone 8: no raiding before your saved data (your stash) has loaded.
+		if player:GetAttribute("DataLoaded") == false then
 			return
 		end
 		MatchService:SetQueued(player, not table.find(queue, player))

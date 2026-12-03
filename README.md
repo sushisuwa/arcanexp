@@ -6,7 +6,8 @@ The design doc is the build spec; milestones follow its "MVP build order".
 ## Setup
 
 1. Install [Rokit](https://github.com/rojo-rbx/rokit), then run `rokit install` here (installs Rojo, Wally, StyLua, Selene).
-2. `wally install` (no packages yet; ProfileStore arrives with persistence).
+2. `wally install` (installs ProfileStore into `ServerPackages/`; without it, saved data only lives in server memory).
+   To save for real from Studio, publish the place and turn on Game Settings > Security > Enable Studio Access to API Services.
 3. `rojo serve`, then connect from the Rojo plugin in Roblox Studio and press Play.
 
 ## Layout
@@ -45,11 +46,16 @@ In Studio only, two BindableFunctions drive the real thing:
 - Death and PvP: `ArcaneServerDebug:Invoke("spawnWizard", floorPoint, player or "rival", items?)` (a stand-in second wizard),
   `("bodies")`, `("downed")`, `("revive", character)`, `("protect", player)`, `("raidMode", "PvE")`;
   client `ArcaneDebug:Invoke("holdPrompt", prompt)`, `("bodyAction", "TakeAll")`, `("cast", 5)` (the readied Spell Page).
+- Saved data and the Tower: `ArcaneServerDebug:Invoke("profile", player)`, `("rejoin", player)` (save, release and load again,
+  like leaving and rejoining), `("stashAdd", player, "Relic", { Rarity = "Rare", Identity = "StaffCore" })`, `("aether", player, 200)`,
+  `("forgetSpell", player, "Blink")`, `("resetProfile", player)`, `("toStation", player, "Altar")`, `("tower", player, "Identify", stashId)`;
+  client `ArcaneDebug:Invoke("towerView")`, `("towerOpen", "Wardrobe")`, `("towerSelect", stashId)`.
 
 Tests: `require(game.ServerStorage.Tests.ruin.RunRuinTests)()`, `require(game.ServerStorage.Tests.loot.RunLootTests)()`
 `require(game.ServerStorage.Tests.enemies.RunEnemyTests)()`, `require(game.ServerStorage.Tests.extraction.RunExtractionTests)()`
-and `require(game.ServerStorage.Tests.death.RunDeathTests)()`.
+`require(game.ServerStorage.Tests.death.RunDeathTests)()` and `require(game.ServerStorage.Tests.tower.RunTowerTests)()`.
 More detail: `docs/ruin.md`, `docs/loot.md`, `docs/enemies.md`, `docs/visuals.md` (spell effects, wizard gear, room dressing, lighting),
-`docs/extraction.md`, `docs/death.md` (downed state, loot bags, page theft, spawn protection, PvE raids).
+`docs/extraction.md`, `docs/death.md` (downed state, loot bags, page theft, spawn protection, PvE raids),
+`docs/tower.md` (saved progress, the stash, identification, Research Desk, loadout, Apprentice Kit, soulbound item).
 
 Both are created only when `RunService:IsStudio()` is true.

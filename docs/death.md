@@ -27,9 +27,9 @@ wizard (below) can join your squad to test downs and revives.
 
 ## Death drops
 
-DOC: dying loses everything carried except one soulbound item. The soulbound slot is picked at the
-Loadout Wardrobe in milestone 8, so for now **everything in the bag drops** (the rule is already in
-`DeathRules.splitOnDeath`, ready for the slot).
+DOC: dying loses everything carried except one soulbound item. Everything in the bag drops, and so do
+the staff core and trinket you took in, unless one of them is soulbound at the Loadout Wardrobe
+(milestone 8, `docs/tower.md`). The stash, Aether and known spells are never at risk.
 
 A dead wizard leaves:
 
@@ -55,7 +55,7 @@ your feet as a pickup.
 - **Key 5** casts the readied page at the crosshair. GUESS: it costs no mana (the charges are the cost)
   and has its own cooldown, separate from the same spell in your slots.
 - Each cast uses a charge; the page crumbles after its last charge. Extract with a page to study it in
-  the Tower (milestone 8).
+  the Tower's Research Desk (milestone 8).
 - The readied page shows as a chip at the top right: spell name, charges and its cooldown.
 
 ## Spawn protection

@@ -29,6 +29,10 @@ local REMOTE_EVENTS: { string } = {
 	"BodyLoot", -- S->viewer (DeathTypes.BodyLootPayload): a dead wizard's loot bag
 	"BodyAction", -- C->S (action: "Take" | "TakeAll" | "Close", bodyId: number, index: number?)
 	"DeathNotice", -- S->owner (DeathTypes.DeathNoticePayload): downs, revives, torn pages
+
+	-- Persistence and the Tower (TowerService / TowerUIController)
+	"TowerState", -- S->owner (TowerTypes.TowerStatePayload): stash, loadout, Aether; opens a station panel
+	"TowerAction", -- C->S (action: TowerTypes.TowerActionKind, a: any?, b: any?)
 }
 
 local FOLDER_NAME = "Remotes"

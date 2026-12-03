@@ -18,6 +18,7 @@
 --   CombatService:Ragdoll(character, duration, velocity?)      -- enemies, traps
 --   CombatService:IsRagdolled(character) -> boolean
 --   CombatService:SetLoadout(player, { spellId })              -- TowerService (milestone 8)
+--   CombatService:SetModifiers(player, mods?)                  -- gear bonuses (milestone 8)
 --   CombatService:GetMana(player) -> number?
 --   CombatService:GetLoadout(player) -> { spellId }
 --   Milestone 7 (DeathService):
@@ -47,6 +48,7 @@ local Projectiles = require(Combat.Projectiles)
 local Ragdoll = require(Combat.Ragdoll)
 local Ward = require(Combat.Ward)
 local WizardState = require(Combat.WizardState)
+local Modifiers = require(Combat.Modifiers)
 
 type SpellDef = Types.SpellDef
 type DamageSource = Types.DamageSource
@@ -72,6 +74,8 @@ local CombatService = {
 }
 
 local states: { [Player]: WizardState } = {}
+-- The saved spell loadout (TowerService), used for a wizard's first character.
+local preferredLoadout: { [Player]: { string } } = {}
 local lastManaPush: { [Player]: number } = {}
 
 local castResultRemote: RemoteEvent
@@ -141,7 +145,7 @@ local function onCharacterAdded(player: Player, character: Model)
 
 	-- Fresh mana and cooldowns each life; the chosen loadout carries over.
 	local previous = states[player]
-	local state = WizardState.new(now(), if previous then previous.Loadout else nil)
+	local state = WizardState.new(now(), if previous then previous.Loadout else preferredLoadout[player])
 	states[player] = state
 	pushMana(player, state)
 	pushLoadout(player, state)
@@ -359,6 +363,8 @@ function CombatService:Start()
 	Players.PlayerRemoving:Connect(function(player: Player)
 		states[player] = nil
 		lastManaPush[player] = nil
+		preferredLoadout[player] = nil
+		Modifiers.set(player, nil)
 	end)
 	Players.PlayerAdded:Connect(onPlayerAdded)
 	for _, player in Players:GetPlayers() do
@@ -400,10 +406,32 @@ function CombatService:IsRagdolled(character: Model): boolean
 end
 
 function CombatService:SetLoadout(player: Player, loadout: { string })
+	preferredLoadout[player] = table.clone(loadout)
 	local state = states[player]
 	if state then
 		WizardState.setLoadout(state, loadout)
 		pushLoadout(player, state)
+	end
+end
+
+-- Gear bonuses (milestone 8: staff core and trinket). nil clears them. Max health
+-- and walk speed go on the current character; mana, regen and cooldowns on the caster.
+function CombatService:SetModifiers(player: Player, mods: Modifiers.Modifiers?)
+	Modifiers.set(player, mods)
+	local m = Modifiers.get(player)
+	local state = states[player]
+	if state then
+		WizardState.setGear(state, m.MaxManaBonus, m.ManaRegenMult, m.CooldownMult)
+		pushMana(player, state)
+	end
+	local character = player.Character
+	local humanoid = character and character:FindFirstChildOfClass("Humanoid")
+	if humanoid and humanoid.Health > 0 then
+		local maxHealth = SpellsConfig.Health.Max + m.MaxHealthBonus
+		local wasFull = humanoid.Health >= humanoid.MaxHealth
+		humanoid.MaxHealth = maxHealth
+		humanoid.Health = if wasFull then maxHealth else math.min(humanoid.Health, maxHealth)
+		humanoid.WalkSpeed = game:GetService("StarterPlayer").CharacterWalkSpeed * m.WalkSpeedMult
 	end
 end
 

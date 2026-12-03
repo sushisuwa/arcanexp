@@ -11,6 +11,7 @@ local SpellsConfig = require(ReplicatedStorage.Shared.Config.Spells)
 local Types = require(ReplicatedStorage.Shared.Types)
 local DeathRules = require(ReplicatedStorage.Shared.Death.DeathRules)
 local Ward = require(script.Parent.Ward)
+local Modifiers = require(script.Parent.Modifiers)
 
 type DamageSource = Types.DamageSource
 
@@ -122,6 +123,9 @@ function Damage.apply(victim: Model, amount: number, source: DamageSource): numb
 	local humanoid = aliveHumanoid(victim)
 	if not humanoid or not Damage.canDamage(victim, source) then
 		return 0
+	end
+	if source.Kind == "Spell" then
+		amount *= Modifiers.spellDamage(source.Attacker) -- staff core (milestone 8)
 	end
 	local through = Ward.absorb(victim, amount)
 	if through <= 0 then

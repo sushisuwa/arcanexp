@@ -19,6 +19,9 @@ export type WizardState = {
 	Loadout: { string }, -- slot index -> spellId ("" = empty slot)
 	Tokens: number, -- rate-limit bucket
 	TokensUpdatedAt: number,
+	-- Gear (milestone 8): multipliers from a staff core / trinket. 1 = none.
+	RegenMult: number,
+	CooldownMult: number,
 }
 
 local WizardState = {}
@@ -37,6 +40,8 @@ function WizardState.new(now: number, loadout: { string }?): WizardState
 		Loadout = slots,
 		Tokens = SpellsConfig.Casting.RequestBurst,
 		TokensUpdatedAt = now,
+		RegenMult = 1,
+		CooldownMult = 1,
 	}
 end
 
@@ -51,7 +56,7 @@ function WizardState.tick(state: WizardState, now: number, dt: number)
 		return
 	end
 	local regenTime = math.min(dt, now - regenStart)
-	state.Mana = math.min(state.MaxMana, state.Mana + SpellsConfig.Mana.RegenPerSecond * regenTime)
+	state.Mana = math.min(state.MaxMana, state.Mana + SpellsConfig.Mana.RegenPerSecond * state.RegenMult * regenTime)
 end
 
 -- Token bucket: refills MaxRequestsPerSecond tokens per second up to RequestBurst.
@@ -92,7 +97,7 @@ end
 function WizardState.commitCast(state: WizardState, def: SpellDef, now: number)
 	state.Mana -= def.ManaCost
 	state.LastCastAt = now
-	state.Cooldowns[def.Id] = now + def.Cooldown
+	state.Cooldowns[def.Id] = now + def.Cooldown * state.CooldownMult
 end
 
 -- Spell Pages (milestone 7) keep their own cooldown key, so a page and the same
@@ -116,6 +121,14 @@ end
 
 function WizardState.restoreMana(state: WizardState, amount: number)
 	state.Mana = math.clamp(state.Mana + amount, 0, state.MaxMana)
+end
+
+-- Gear bonuses (milestone 8). Mana above the new max is trimmed.
+function WizardState.setGear(state: WizardState, maxManaBonus: number, regenMult: number, cooldownMult: number)
+	state.MaxMana = SpellsConfig.Mana.Max + maxManaBonus
+	state.Mana = math.min(state.Mana, state.MaxMana)
+	state.RegenMult = regenMult
+	state.CooldownMult = cooldownMult
 end
 
 function WizardState.setLoadout(state: WizardState, loadout: { string })

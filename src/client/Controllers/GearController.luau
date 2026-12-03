@@ -18,6 +18,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local TweenService = game:GetService("TweenService")
 
 local Visuals = require(ReplicatedStorage.Shared.Config.Visuals)
+local ItemsConfig = require(ReplicatedStorage.Shared.Config.Items)
 local Particles = require(script.Parent.Parent.Vfx.Particles)
 local Vfx = require(script.Parent.Parent.Vfx.Vfx)
 
@@ -34,9 +35,12 @@ type Gear = {
 	Crystal: BasePart,
 	Light: PointLight,
 	Sparks: ParticleEmitter,
+	CoreGem: BasePart,
+	CoreSetting: BasePart,
 }
 
 local gearByUserId: { [number]: Gear } = {}
+local showCore: (p: Player) -> ()
 
 local function gearPart(
 	parent: Instance,
@@ -79,7 +83,7 @@ local function robeColor(userId: number): Color3
 	return palette[(math.abs(userId) % #palette) + 1]
 end
 
-local function buildStaff(model: Model, hand: BasePart, isR15: boolean): (BasePart, PointLight, ParticleEmitter)
+local function buildStaff(model: Model, hand: BasePart, isR15: boolean): (BasePart, PointLight, ParticleEmitter, BasePart, BasePart)
 	local length = G.StaffLength
 	local below = 3.1 -- studs of staff under the hand
 	-- Grip: the staff runs along the hand's Y axis, held low and tipped forward
@@ -120,6 +124,19 @@ local function buildStaff(model: Model, hand: BasePart, isR15: boolean): (BasePa
 		hand,
 		at(top + 0.6) * CFrame.Angles(0, math.rad(45), 0)
 	)
+	-- Milestone 8: the equipped staff core sits in a brass setting below the head,
+	-- glowing in the core's colour (hidden with no core: the Apprentice's plain staff).
+	local setting = cylinder(model, "StaffCoreSetting", 0.5, 0.58, G.Brass, Enum.Material.Metal, hand, at(top - 0.75))
+	local coreGem = gearPart(
+		model,
+		"StaffCoreGem",
+		Enum.PartType.Block,
+		Vector3.new(0.34, 0.5, 0.34),
+		G.DefaultCrystal,
+		Enum.Material.Neon,
+		hand,
+		at(top - 0.75) * CFrame.new(0, 0, -0.3) * CFrame.Angles(0, math.rad(45), 0)
+	)
 	local light = Instance.new("PointLight")
 	light.Color = G.DefaultCrystal
 	light.Range = 8
@@ -136,7 +153,7 @@ local function buildStaff(model: Model, hand: BasePart, isR15: boolean): (BasePa
 		Rate = 4,
 		LightEmission = 1,
 	})
-	return crystal, light, sparks
+	return crystal, light, sparks, coreGem, setting
 end
 
 local function buildRobe(model: Model, character: Model, root: BasePart, humanoid: Humanoid, userId: number)
@@ -177,6 +194,21 @@ local function buildRobe(model: Model, character: Model, root: BasePart, humanoi
 	gearPart(model, "SpellbookClasp", Enum.PartType.Block, Vector3.new(0.26, 0.16, 0.16), G.Brass, Enum.Material.Metal, waist, CFrame.new(-wsize.X * 0.6, beltY - 0.3, -0.2))
 end
 
+-- The player attribute StaffCore (TowerService) names the equipped core.
+showCore = function(p: Player)
+	local gear = gearByUserId[p.UserId]
+	if not gear then
+		return
+	end
+	local coreId = p:GetAttribute("StaffCore")
+	local def = if type(coreId) == "string" then ItemsConfig.gear(coreId) else nil
+	gear.CoreGem.Transparency = if def then 0 else 1
+	gear.CoreSetting.Transparency = if def then 0 else 1
+	if def then
+		gear.CoreGem.Color = def.Color
+	end
+end
+
 local function equip(p: Player, character: Model)
 	local old = gearByUserId[p.UserId]
 	if old then
@@ -197,10 +229,11 @@ local function equip(p: Player, character: Model)
 	task.wait(0.2)
 	local model = Instance.new("Model")
 	model.Name = "WizardGear"
-	local crystal, light, sparks = buildStaff(model, hand, isR15)
+	local crystal, light, sparks, coreGem, setting = buildStaff(model, hand, isR15)
 	buildRobe(model, character, root, humanoid, p.UserId)
 	model.Parent = character
-	gearByUserId[p.UserId] = { Model = model, Crystal = crystal, Light = light, Sparks = sparks }
+	gearByUserId[p.UserId] = { Model = model, Crystal = crystal, Light = light, Sparks = sparks, CoreGem = coreGem, CoreSetting = setting }
+	showCore(p)
 end
 
 -- The caster's staff crystal takes the spell's colour and flares.
@@ -221,6 +254,9 @@ end
 local function watchPlayer(p: Player)
 	p.CharacterAdded:Connect(function(character)
 		equip(p, character)
+	end)
+	p:GetAttributeChangedSignal("StaffCore"):Connect(function()
+		showCore(p)
 	end)
 	if p.Character then
 		task.spawn(equip, p, p.Character)
