@@ -11,7 +11,7 @@ Every number lives in `Shared/Config/Visuals.luau`. Nothing here changes gamepla
   Trail, particles and a PointLight. Arcane Bolt (and the Wisp's bolt) sparkle; the Fireball has
   no solid ball: a white-hot heart inside a flickering head of flame, with tongues of fire peeling
   off behind it in world space (they stream back and curl upward), Roblox's own Fire on top, smoke,
-  embers, a faint heat streak and a flickering light (numbers in `Visuals.Spells.Flames`). Impacts flash, throw sparks and leave a ring on the surface hit.
+  embers and a flickering light (no trail beam, which read as a solid tube) (numbers in `Visuals.Spells.Flames`). Impacts flash, throw sparks and leave a ring on the surface hit.
   The Fireball blast adds fire, smoke, embers, a ground shockwave, a scorch mark and a few stone
   chunks. Blink leaves an after-image, a rune circle at both ends and a fading beam. Ward casts
   draw a rune circle.

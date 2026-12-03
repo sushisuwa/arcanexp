@@ -135,26 +135,21 @@ local function makeArcane(spell: SpellDef): BasePart
 	return core
 end
 
--- Fireball: no solid ball. A small white-hot heart hidden inside a flickering
--- head of flame, with tongues of fire peeling off behind it in world space (so
--- they stream back as it flies and curl upward), smoke, embers and a faint
--- heat streak. The light flickers (see fireLights below).
+-- Fireball: no solid ball and no trail beam. A small, faint white-hot heart inside
+-- a flickering head of flame, with tongues of fire peeling off behind it in world
+-- space (so they stream back as it flies and curl upward), smoke and embers. The light flickers (see fireLights below).
 local function makeFire(spell: SpellDef): BasePart
 	local size = spell.Vfx.Size
 	local F = SV.Flames
 	local core = Particles.part(Enum.PartType.Ball, Vector3.one * size * F.HeartScale, CFrame.identity, SV.FireCore, nil, folder)
 	core.Name = spell.Id
-	core.Transparency = 0.35
-	local streak = makeTrail(core, size * 0.45, SV.FireOuter, SV.FireDeep, SV.TrailLifetime.Fire)
-	streak.Transparency = NumberSequence.new({
-		NumberSequenceKeypoint.new(0, 0.45),
-		NumberSequenceKeypoint.new(1, 1),
-	})
+	core.Transparency = F.HeartTransparency
 	local center = Instance.new("Attachment")
 	center.Parent = core
 	local flameColors = ColorSequence.new({
 		ColorSequenceKeypoint.new(0, SV.FireCore),
-		ColorSequenceKeypoint.new(0.25, SV.FireOuter),
+		ColorSequenceKeypoint.new(0.12, SV.FireCore),
+		ColorSequenceKeypoint.new(0.35, SV.FireOuter),
 		ColorSequenceKeypoint.new(0.7, SV.FireDeep),
 		ColorSequenceKeypoint.new(1, SV.Smoke),
 	})
@@ -166,16 +161,16 @@ local function makeFire(spell: SpellDef): BasePart
 			ColorSequenceKeypoint.new(1, SV.FireDeep),
 		}),
 		Size = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, size * 0.7),
-			NumberSequenceKeypoint.new(0.4, size * 1.05),
-			NumberSequenceKeypoint.new(1, size * 0.3),
+			NumberSequenceKeypoint.new(0, size * 0.9),
+			NumberSequenceKeypoint.new(0.4, size * 1.3),
+			NumberSequenceKeypoint.new(1, size * 0.5),
 		}),
 		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.3),
-			NumberSequenceKeypoint.new(0.2, 0.05),
+			NumberSequenceKeypoint.new(0, 0.15),
+			NumberSequenceKeypoint.new(0.2, 0),
 			NumberSequenceKeypoint.new(1, 1),
 		}),
-		Lifetime = NumberRange.new(0.15, 0.3),
+		Lifetime = NumberRange.new(0.2, 0.35),
 		Speed = NumberRange.new(0.5, 2),
 		Rate = F.HeadRate,
 		LightEmission = 1,
@@ -194,8 +189,8 @@ local function makeFire(spell: SpellDef): BasePart
 			NumberSequenceKeypoint.new(1, size * 0.15),
 		}),
 		Transparency = NumberSequence.new({
-			NumberSequenceKeypoint.new(0, 0.25),
-			NumberSequenceKeypoint.new(0.15, 0.08),
+			NumberSequenceKeypoint.new(0, 0.1),
+			NumberSequenceKeypoint.new(0.15, 0),
 			NumberSequenceKeypoint.new(1, 1),
 		}),
 		Lifetime = NumberRange.new(F.TongueLifetime * 0.6, F.TongueLifetime),
@@ -205,7 +200,7 @@ local function makeFire(spell: SpellDef): BasePart
 		Rate = F.TongueRate,
 		Drag = 3,
 		Acceleration = Vector3.new(0, F.Rise, 0),
-		LightEmission = 0.9,
+		LightEmission = 1,
 		Rotation = NumberRange.new(-20, 20),
 		RotSpeed = NumberRange.new(-90, 90),
 	})

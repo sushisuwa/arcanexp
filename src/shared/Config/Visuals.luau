@@ -26,7 +26,7 @@ Visuals.ProjectileStyles = {
 } :: { [string]: ProjectileStyle }
 
 Visuals.Spells = {
-	TrailLifetime = { Arcane = 0.18, Fire = 0.3 },
+	TrailLifetime = { Arcane = 0.18 },
 	LightRangePerStud = 7, -- projectile PointLight range per stud of ball size
 	ImpactSparks = 14,
 	Explosion = {
@@ -43,9 +43,10 @@ Visuals.Spells = {
 	Smoke = Color3.fromRGB(40, 36, 38),
 	-- Fireball in flight: real-looking flames instead of a glowing ball.
 	Flames = {
-		HeartScale = 0.4, -- white-hot centre, as a fraction of the spell size
-		HeadRate = 110, -- flame particles per second around the head
-		TongueRate = 220, -- flames peeling off behind it per second
+		HeartScale = 0.25, -- white-hot centre, as a fraction of the spell size
+		HeartTransparency = 0.6, -- mostly hidden by the flames (a solid core read as an orb)
+		HeadRate = 160, -- flame particles per second around the head
+		TongueRate = 260, -- flames peeling off behind it per second
 		TongueLifetime = 0.5,
 		Rise = 7, -- studs/s^2 the trailing flames curl upward
 		Stretch = -0.6, -- ParticleEmitter Squash: negative makes flames tall and thin
